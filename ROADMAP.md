@@ -288,6 +288,8 @@ server; handoff links leaking or expiring mid-read.
 `publish_explanations` remains a documented placeholder until the server
 overlay endpoint exists; `pdfPage`/`bbox` figures now render their crops from
 the streamed PDF (full-page fallback when the box is missing or invalid).
+The skill and MCP currently live in this repository; moving them into a
+standalone tools repository and npm package is the remaining M3 packaging step.
 
 **Goal:** A developer can point OpenCode at a PDF-only arXiv paper and get a
 working reader URL, with no account.
@@ -296,6 +298,18 @@ working reader URL, with no account.
 
 - Build `paper-reader-mcp` as a local stdio server exposing `paper_format`,
   `publish_paper`, and `publish_explanations`.
+- **Standalone distribution:** move the skill and MCP server into a dedicated
+  tools repository and publish `paper-reader-mcp` to npm. A user should install
+  the skill and MCP without cloning or building Paper Reader.
+- Keep Paper Reader as the hosted API and validation boundary; the tools
+  repository owns the skill, MCP transport, publishing client, and user install
+  experience.
+- Give the tools package an independent SemVer release cycle from the app,
+  while recording compatible app/API versions.
+- Keep app API and payload evolution additive so new tool releases do not
+  break older hosted deployments unexpectedly.
+- Add a schema-compatibility test covering the tools package, the server
+  validator, and the published payload contract.
 - Ship `.opencode/skills/paper-reader/SKILL.md` with the BYOM contract rules,
   plus `scripts/crop-figures.mjs` for page rasters to help the model read
   (`pdftoppm`/`pdfimages`/`mutool`). Rasters are not uploaded.
@@ -306,16 +320,19 @@ working reader URL, with no account.
 - Publish, return the URL, document `opencode.json` setup, and prove the
   end-to-end path on a PDF-only arXiv paper.
 
-**Likely files:** new `packages/paper-reader-mcp/` (or `mcp/`) with the stdio
-server, `.opencode/skills/paper-reader/` with the skill and scripts, docs
-updates, and a small worked example with invented content.
+**Likely files:** the dedicated tools repository owns the stdio server,
+skill, example payloads, installer, tests, and npm package metadata. This
+repository retains the reader/host implementation, `POST /api/publish`,
+handoff validation, metrics, and API documentation.
 
-**Acceptance criteria:** A clean machine can install the MCP server, add the
-skill, run one command, and open the resulting handoff URL with figures rendered
-from the streamed PDF and with provenance. No server-side PDF parsing is involved.
+**Acceptance criteria:** A clean machine can install the standalone tools with
+one command, add the skill, run one command, and open the resulting handoff URL
+with figures rendered from the streamed PDF and with provenance. The user does
+not clone or build Paper Reader. No server-side PDF parsing is involved.
 
 **Risks:** Provider-specific PDF handling; poppler availability across OSes;
-bbox accuracy; users expecting a web upload instead of a CLI flow.
+bbox accuracy; schema drift between the tools package and hosted API;
+users expecting a web upload instead of a CLI flow.
 
 ### M3x — BYOM citation parity (follow-up)
 
@@ -514,8 +531,10 @@ server.
 `src/lib/ratelimit.ts`, `next.config.ts`, deployment docs and `.env.example`.
 
 **Acceptance criteria:** Stats answer which provider served each load and how
-often BYOM publishes fail; a flag can disable any new path without disabling the
-app; anonymous reading survives incidents; a rollback drill has run.
+often BYOM publishes fail; the tools/API compatibility matrix is documented;
+schema drift is caught by an automated test; a flag can disable any new path
+without disabling the app; anonymous reading survives incidents; a rollback
+drill has run.
 
 **Risks:** Metrics blind spots; quota tuning; flag complexity.
 
@@ -614,7 +633,10 @@ attribution.
    exchange them for a cookie.
 6. **Rasterization dependency.** Whether to require poppler for non-PDF providers
    or ship a JS-only fallback.
-7. **Distribution.** npm-only first, then skill marketplaces/installers.
+7. **Distribution — decided in principle:** use a standalone tools repository
+   and npm package for the OpenCode skill and MCP server. Paper Reader remains
+   the hosted API. Defer skill-marketplace/installer integrations until the npm
+   distribution stabilizes.
 
 ## 14. Success metrics
 
@@ -630,8 +652,9 @@ attribution.
 
 - **M2:** publish after malicious-payload, sanitization regression, no-`paper:*`-write,
   and handoff expiry tests.
-- **M3:** publish after a clean-machine end-to-end run (install MCP, add skill,
-  extract a PDF-only arXiv paper, open the URL).
+- **M3:** publish after a clean-machine end-to-end run (install the standalone
+  tools, add the skill, extract a PDF-only arXiv paper, open the URL) without
+  cloning or building Paper Reader.
 - **M4:** publish after a run with OpenRouter fully disabled.
 - **M6:** publish after auth isolation tests and an anonymous regression suite.
 - **M7:** publish after private upload access tests and delete/cleanup
