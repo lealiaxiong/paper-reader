@@ -8,6 +8,8 @@ import {
   SCHEMA,
   configFromEnv,
   formatPaperFormat,
+  parsePaperUrl,
+  publishExplanations,
   publishPaper,
 } from "../mcp/src/publish";
 import {
@@ -79,7 +81,7 @@ describe("paper format", () => {
     expect(text).toContain("arxivId");
     expect(text).toContain('"pattern": "^\\\\d{4}\\\\.\\\\d{4,5}$"');
     expect(text).toContain("@@K0@@");
-    expect(text).toContain("imageUrl is not accepted in v1");
+    expect(text).toContain("imageUrl/imageUrls are not accepted in v1");
     expect(SCHEMA).toEqual(
       expect.objectContaining({
         type: "object",
@@ -180,6 +182,68 @@ describe("publishPaper", () => {
   it("rejects malformed success bodies", async () => {
     fakeFetch({ url: 1, slug: "x", expiresAt: "", deduped: false });
     await expect(publishPaper(config, payload)).rejects.toThrow("malformed");
+  });
+});
+
+describe("publishExplanations", () => {
+  const config = { baseUrl: "http://localhost:3000", token: "secret" };
+
+  it("parses paper URLs into arxivId and slugs", () => {
+    expect(
+      parsePaperUrl("https://paper-reader.example/read/arxiv/2401.01234"),
+    ).toEqual({ arxivId: "2401.01234" });
+    expect(
+      parsePaperUrl(
+        "https://paper-reader.example/read/arxiv/2401.01234?h=AAAAAAAAAAAAAAAAAAAAAAAA",
+      ),
+    ).toEqual({ arxivId: "2401.01234", slug: "AAAAAAAAAAAAAAAAAAAAAAAA" });
+    expect(
+      parsePaperUrl("/read/arxiv/2401.01234?e=BBBBBBBBBBBBBBBBBBBBBBBB"),
+    ).toEqual({ arxivId: "2401.01234", eSlug: "BBBBBBBBBBBBBBBBBBBBBBBB" });
+    expect(() => parsePaperUrl("https://example.com/other")).toThrow(
+      "/read/arxiv",
+    );
+  });
+
+  it("posts overlay glosses for a deterministic paper", async () => {
+    const fetchFn = fakeFetch({
+      slug: "BBBBBBBBBBBBBBBBBBBBBBBB",
+      url: "http://localhost:3000/read/arxiv/2401.01234?e=BBBBBBBBBBBBBBBBBBBBBBBB",
+      expiresAt: "2026-01-01T00:00:00.000Z",
+    });
+    const result = await publishExplanations(config, {
+      paperUrl: "http://localhost:3000/read/arxiv/2401.01234",
+      explanations: { f1: "Short gloss." },
+    });
+    expect(result.url).toContain("?e=");
+    const call = (fetchFn as unknown as { mock: { calls: unknown[][] } })
+      .mock.calls[0] as [string, RequestInit];
+    expect(call[0]).toBe("http://localhost:3000/api/explanations");
+    expect(JSON.parse(call[1].body as string)).toEqual({
+      arxivId: "2401.01234",
+      explanations: { f1: "Short gloss." },
+    });
+  });
+
+  it("sends the handoff slug when the URL carries ?h=", async () => {
+    const fetchFn = fakeFetch({
+      slug: "AAAAAAAAAAAAAAAAAAAAAAAA",
+      url: "http://localhost:3000/read/arxiv/2401.01234?h=AAAAAAAAAAAAAAAAAAAAAAAA",
+      expiresAt: "2026-01-01T00:00:00.000Z",
+      updated: true,
+    });
+    await publishExplanations(config, {
+      paperUrl:
+        "http://localhost:3000/read/arxiv/2401.01234?h=AAAAAAAAAAAAAAAAAAAAAAAA",
+      explanations: { f1: "Short gloss." },
+    });
+    const call = (fetchFn as unknown as { mock: { calls: unknown[][] } })
+      .mock.calls[0] as [string, RequestInit];
+    expect(JSON.parse(call[1].body as string)).toEqual({
+      arxivId: "2401.01234",
+      slug: "AAAAAAAAAAAAAAAAAAAAAAAA",
+      explanations: { f1: "Short gloss." },
+    });
   });
 });
 

@@ -241,8 +241,8 @@ ephemeral TTL store with publisher-scoped dedupe, payload validation and
 sanitization, arXiv metadata cross-check, HTML-availability refusal, publish/
 handoff/delete routes, and `?h=` rendering with a provenance badge. Figure
 crops from the streamed PDF (M5 slice) are shipped via `/api/pdf/arxiv/<id>`
-plus PDF.js; the full PDF pane and the explanations overlay (M4) remain
-pending.
+plus PDF.js; the full PDF pane remains pending (the explanations overlay
+shipped under M4).
 
 **Goal:** Accept a model-produced payload safely and deliver it through an
 ephemeral handoff without touching the deterministic path.
@@ -295,10 +295,10 @@ and `install --check` reports the skill install. `pdfPage`/`bbox` figures
 render their crops from the streamed PDF (full-page fallback). The
 schema-compatibility test (`test/mcp.test.ts`) round-trips the tools
 `EXAMPLE` through the server validator and pins the top-level contract.
-`publish_explanations` remains a documented placeholder until the M4 server
-overlay endpoint exists. Distribution stays in this repository (`mcp/` +
-bundled skill) rather than a dedicated tools repository — the standalone-repo
-move is deferred until Claude/ChatGPT adapters need separate packaging.
+(`publish_explanations` shipped under M4 in tools 0.3.0.) Distribution stays
+in this repository (`mcp/` + bundled skill) rather than a dedicated tools
+repository — the standalone-repo move is deferred until Claude/ChatGPT
+adapters need separate packaging.
 Verified 2026-11-28: clean `npm install` in an empty directory for both 0.2.0
 and 0.2.1; `install`, `install --check` (including bare `--check` and
 `--opencode-path` merge), and an MCP stdio session (`initialize` →
@@ -402,6 +402,15 @@ incomplete references; schema drift between the skill, MCP, and server.
   or both.
 
 ### M4 — BYOM explanations
+
+**Status: Implemented (pending the OpenRouter-disabled release gate).**
+`POST /api/explanations` + `GET /api/gloss/<slug>`, the `publish_explanations`
+MCP tool (tools 0.3.0), skill regeneration instructions, `?e=` merge at
+render time (overlay wins over server glosses), correct BYOM attribution
+("provided by your model"), and a `localStorage` mirror keyed by arXiv ID are
+all shipped. Server OpenRouter stays optional and fail-closed
+(`buildFigureExplanations` in `src/lib/paper.ts:682`). A live run with
+OpenRouter fully disabled still needs to happen before publish.
 
 **Goal:** Replace the deploy owner's OpenRouter bill with the user's own quota,
 without mutating the shared deterministic cache.

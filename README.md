@@ -87,14 +87,18 @@ against the arXiv metadata API, and returns `/read/arxiv/<id>?h=<slug>`. Handoff
 live in Redis (or the in-memory fallback in dev) for `HANDOFF_TTL_SECONDS` and
 never write `paper:*`. Figures may use `tableHtml` or `pdfPage`/`bbox`;
 `imageUrl` is rejected in v1. `GET /api/handoff/<slug>` reads a handoff, and
-`DELETE` requires the owning publisher or `ADMIN_TOKEN`. See
+`DELETE` requires the owning publisher or `ADMIN_TOKEN`. Figure explanations
+work the same way: `POST /api/explanations` attaches glosses to a handoff in
+place or creates an ephemeral overlay (`gloss:v1:<slug>`) returned as
+`/read/arxiv/<id>?e=<slug>`, read back via `GET /api/gloss/<slug>` and merged
+at render time without touching the deterministic cache. See
 [`docs/handoff-api.md`](./docs/handoff-api.md).
 
 ### OpenCode skill and MCP
 
 The tools are published as [`paper-reader-mcp`](https://www.npmjs.com/package/paper-reader-mcp)
-(npm, independent SemVer — currently 0.2.x for the publish API v1 / handoff v1
-contract). Install without cloning this repo:
+(npm, independent SemVer — currently 0.3.x for the publish API v1 / handoff v1
+contract with `publish_explanations`). Install without cloning this repo:
 
 ```bash
 npx -y paper-reader-mcp install
@@ -105,16 +109,15 @@ the MCP block for `opencode.json`. To merge the entry into an existing config
 file (validating it and preserving other keys) instead of copying by hand,
 run `npx -y paper-reader-mcp install --opencode-path ./opencode.json`. Check
 the installation with `npx -y paper-reader-mcp install --check`. The server
-exposes `paper_format` and `publish_paper`; the skill in
-`.opencode/skills/paper-reader/` (the source the npm package bundles) uses
+exposes `paper_format`, `publish_paper`, and `publish_explanations`; the skill
+in `.opencode/skills/paper-reader/` (the source the npm package bundles) uses
 native `read` for PDFs and falls back to `scripts/crop-figures.mjs` for page
 rasters. Publishing runs against the hosted deployment by default
 (`PAPER_READER_URL` overrides only for local development) and stays beta-gated
 by an operator-issued publisher token until M6 replaces it with
 account-issued credentials; see `/docs/pdf-only` for the token request flow.
 Local development from source still works: `npm --prefix mcp run build`, then
-add the server as in `mcp/README.md`. `publish_explanations` is documented
-but not exported until the server overlay endpoint lands.
+add the server as in `mcp/README.md`.
 
 ## Deployment
 

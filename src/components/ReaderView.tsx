@@ -9,6 +9,11 @@ import {
   type SourceId,
 } from "@/lib/sources";
 import type { ReaderPayload } from "@/lib/types";
+import {
+  mergeGlosses,
+  readGlossMirror,
+  writeGlossMirror,
+} from "@/lib/gloss-merge";
 import FigureSidebar from "./FigureSidebar";
 import FigureSlot from "./FigureSlot";
 import HomeHeader from "./HomeHeader";
@@ -20,6 +25,7 @@ type Props = {
   source: SourceId;
   sourceId: string;
   handoffSlug?: string;
+  glossSlug?: string;
 };
 
 function readApiError(json: unknown): {
@@ -48,7 +54,7 @@ function readApiError(json: unknown): {
   return { message: "Request failed", code: null, docUrl: null, arxivId: null };
 }
 
-export default function ReaderView({ source, sourceId, handoffSlug }: Props) {
+export default function ReaderView({ source, sourceId, handoffSlug, glossSlug }: Props) {
   const router = useRouter();
   const [url, setUrl] = useState("");
   const [loading, setLoading] = useState(true);
@@ -124,7 +130,60 @@ export default function ReaderView({ source, sourceId, handoffSlug }: Props) {
         }
 
         if (!payload.data) throw new Error("The paper payload is missing.");
-        setData(payload.data);
+
+        // BYOM handoff papers carry their own explanations inline; attribute
+        // them to the publisher's model, not Muse Ember.
+        let rendered: ReaderPayload = payload.data;
+        if (
+          handoffSlug &&
+          rendered.figures.some((f) => f.explanation) &&
+          rendered.explanationSource !== "byom"
+        ) {
+          rendered = { ...rendered, explanationSource: "byom" as const };
+        }
+
+        // Gloss overlay: an explicit ?e= overlay is fetched and merged
+        // (overlay wins); when it is missing/expired, or when there is no
+        // ?e= at all, the localStorage mirror (written on first overlay
+        // view) keeps the glosses available. Mirror applies to the
+        // deterministic reader only, never to handoff payloads.
+        if (glossSlug) {
+          try {
+            const glossRes = await fetch(
+              `/api/gloss/${encodeURIComponent(glossSlug)}`,
+              { headers: { Accept: "application/json" }, signal: controller.signal },
+            );
+            if (glossRes.ok) {
+              const glossJson = (await glossRes.json()) as {
+                explanations?: Record<string, string>;
+                arxivId?: string;
+              };
+              if (
+                glossJson.arxivId === sourceId &&
+                glossJson.explanations &&
+                Object.keys(glossJson.explanations).length > 0
+              ) {
+                rendered = mergeGlosses(rendered, glossJson.explanations);
+                if (!handoffSlug) writeGlossMirror(sourceId, glossJson.explanations);
+              }
+            } else if (!handoffSlug) {
+              const mirror = readGlossMirror(sourceId);
+              if (mirror) rendered = mergeGlosses(rendered, mirror.explanations);
+            }
+          } catch (err) {
+            if (controller.signal.aborted) throw err;
+            if (!handoffSlug) {
+              const mirror = readGlossMirror(sourceId);
+              if (mirror) rendered = mergeGlosses(rendered, mirror.explanations);
+            }
+          }
+        } else if (!handoffSlug) {
+          const mirror = readGlossMirror(sourceId);
+          if (mirror) rendered = mergeGlosses(rendered, mirror.explanations);
+        }
+
+        if (controller.signal.aborted) return;
+        setData(rendered);
       } catch (err) {
         if (controller.signal.aborted) return;
         setError(err instanceof Error ? err.message : "Network error");
@@ -137,7 +196,7 @@ export default function ReaderView({ source, sourceId, handoffSlug }: Props) {
     })();
 
     return () => controller.abort();
-  }, [source, sourceId, handoffSlug]);
+  }, [source, sourceId, handoffSlug, glossSlug]);
 
   const changeUrl = useCallback((value: string) => {
     setUrl(value);

@@ -5,6 +5,14 @@ type Props = {
 };
 
 export const MUSE_EMBER_NOTE = "“In short” notes provided by Muse Ember";
+export const BYOM_NOTE = "“In short” notes provided by your model";
+
+/** Attribution line for a reader payload's figure explanations. */
+export function explanationNote(
+  explanationSource?: "muse-ember" | "byom",
+): string {
+  return explanationSource === "byom" ? BYOM_NOTE : MUSE_EMBER_NOTE;
+}
 
 /**
  * Collapsed-by-default AI gloss. Attribution is shown once per figure

@@ -65,13 +65,16 @@ PUBLISH_TOKENS='your-publisher-token' npm run dev
 
 - `paper_format`: returns the publish JSON Schema and a worked example.
 - `publish_paper`: posts a payload to `POST /api/publish` and returns the ephemeral reader URL.
+- `publish_explanations`: posts figure glosses to `POST /api/explanations` for a paper URL and returns its ephemeral reader URL (overlay `?e=`, or the same `?h=` URL when updating a BYOM handoff in place).
 
 ## Compatibility
 
 `paper-reader-mcp` is versioned independently of the Paper Reader app. The
 0.2.x line targets the app's publish API v1 (handoff v1, `?h=` offers,
 `pdfPage`/`bbox` figure crops) and only needs the hosted deployment's
-`POST /api/publish` contract. Payload evolution stays additive: a newer tools
+`POST /api/publish` contract. The 0.3.x line adds `publish_explanations`
+(`POST /api/explanations`, gloss overlays `?e=`) against the same contract.
+Payload evolution stays additive: a newer tools
 release keeps working against an older hosted deployment, and the app rejects
 unknown fields rather than silently accepting schema drift.
 

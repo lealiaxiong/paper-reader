@@ -264,3 +264,43 @@ export function resetHandoffMemoryForTests(): void {
   memory.clear();
   memoryDedupe.clear();
 }
+
+/**
+ * Update figure explanations in place without changing the TTL. Only figures
+ * already in the payload are touched — unknown ids are ignored. Returns the
+ * updated record, or undefined when the handoff no longer exists.
+ */
+export async function updateHandoffExplanations(
+  slug: string,
+  explanations: Record<string, string>,
+): Promise<HandoffRecord | undefined> {
+  const record = await getHandoff(slug);
+  if (!record) return undefined;
+
+  const updated: HandoffRecord = {
+    ...record,
+    payload: {
+      ...record.payload,
+      figures: record.payload.figures.map((figure) => {
+        const gloss = explanations[figure.id];
+        return gloss ? { ...figure, explanation: gloss } : figure;
+      }),
+    },
+  };
+
+  if (!redis) {
+    memory.set(slug, updated);
+    return updated;
+  }
+
+  const remainingSeconds = Math.max(
+    1,
+    Math.floor((updated.expiresAt - Date.now()) / 1000),
+  );
+  try {
+    await redis.set(recordKey(slug), updated, { ex: remainingSeconds });
+    return updated;
+  } catch (err) {
+    throw new HandoffStorageError("Handoff update failed", { cause: err });
+  }
+}

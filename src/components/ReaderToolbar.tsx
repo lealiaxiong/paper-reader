@@ -46,6 +46,12 @@ export default function ReaderToolbar({
   const paperRef = { source: data.source, id: data.sourceId };
   const isByom = data.provenance === "byom";
   const modelLabel = client?.model?.trim() || client?.name?.trim() || null;
+  // Deterministic paper + BYOM gloss overlay (or local mirror): the paper is
+  // still the server's, only the notes came from the user's model.
+  const hasByomGlosses =
+    !isByom &&
+    data.explanationSource === "byom" &&
+    data.figures.some((figure) => figure.explanation);
   const expiryLabel = handoffExpiresAt
     ? `${new Date(handoffExpiresAt).toISOString().replace("T", " ").slice(0, 16)} UTC`
     : null;
@@ -118,6 +124,14 @@ export default function ReaderToolbar({
                 title={byomTitle}
               >
                 {modelLabel || "Your model"}
+              </span>
+            )}
+            {hasByomGlosses && (
+              <span
+                className="max-w-40 truncate rounded-full border border-accent/30 bg-accent/10 px-1.5 py-0.5 text-[9px] font-medium uppercase tracking-wide text-accent-strong"
+                title="Figure and table notes produced by your own model"
+              >
+                Your model
               </span>
             )}
           </p>

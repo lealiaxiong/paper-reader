@@ -3,12 +3,16 @@
 import { useCallback, useEffect, useRef } from "react";
 import type { Figure } from "@/lib/types";
 import FigureCrop from "./FigureCrop";
-import FigureExplanation, { MUSE_EMBER_NOTE } from "./FigureExplanation";
+import FigureExplanation, {
+  explanationNote,
+} from "./FigureExplanation";
 
 type Props = {
   figure: Figure | null;
   /** Source paper id, used to stream the PDF for BYOM crops. */
   arxivId: string;
+  /** Attribution for the figure's explanation. Defaults to the Muse Ember note. */
+  explanationSource?: "muse-ember" | "byom";
   onClose: () => void;
 };
 
@@ -23,7 +27,7 @@ type Props = {
  * overlay under ancestors).
  */
 import { createPortal } from "react-dom";
-export default function FigureLightbox({ figure, arxivId, onClose }: Props) {
+export default function FigureLightbox({ figure, arxivId, explanationSource, onClose }: Props) {
   const closeRef = useRef<HTMLButtonElement>(null);
 
   const handleKey = useCallback(
@@ -48,6 +52,9 @@ export default function FigureLightbox({ figure, arxivId, onClose }: Props) {
 
   if (!figure) return null;
 
+  const panelUrls =
+    figure.imageUrls ?? (figure.imageUrl ? [figure.imageUrl] : []);
+
   return createPortal(
     <div
       className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto overscroll-contain bg-black/70 p-4 backdrop-blur-sm dark:bg-black/80 sm:p-8"
@@ -71,15 +78,31 @@ export default function FigureLightbox({ figure, arxivId, onClose }: Props) {
         <h3 className="mb-4 pr-12 font-sans text-xs font-semibold text-muted">
           {figure.label}
         </h3>
-        {figure.imageUrl ? (
+        {panelUrls.length === 1 ? (
           // <img> for both PNG and SVG (object swallows clicks / rendering differs)
           <div className="rounded-lg border border-media-border bg-media p-3">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src={figure.imageUrl}
+              src={panelUrls[0]}
               alt={figure.caption || figure.label}
               className="mx-auto max-h-[68vh] w-auto max-w-full dark:brightness-[0.94]"
             />
+          </div>
+        ) : panelUrls.length > 1 ? (
+          <div
+            className="flex gap-3 rounded-lg border border-media-border bg-media p-3"
+            role="group"
+            aria-label={`${figure.label} panels`}
+          >
+            {panelUrls.map((url, index) => (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                key={`${url}-${index}`}
+                src={url}
+                alt={figure.caption || figure.label}
+                className="min-w-0 flex-1 object-contain dark:brightness-[0.94] max-h-[68vh]"
+              />
+            ))}
           </div>
         ) : figure.tableHtml ? (
           <div
@@ -112,7 +135,7 @@ export default function FigureLightbox({ figure, arxivId, onClose }: Props) {
               className="mx-auto mt-3 w-full"
             />
             <p className="mx-auto mt-2 w-full font-sans text-[11px] leading-tight text-subtle">
-              {MUSE_EMBER_NOTE}
+              {explanationNote(explanationSource)}
             </p>
           </>
         )}

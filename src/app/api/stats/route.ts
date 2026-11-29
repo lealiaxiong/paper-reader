@@ -58,6 +58,10 @@ export async function GET(req: NextRequest) {
       "stats:byom:sanitize-rejections",
       "stats:byom:handoff-hits",
       "stats:byom:handoff-expired",
+      "stats:byom:explanations:ok",
+      "stats:byom:explanations:fail",
+      "stats:byom:gloss-hits",
+      "stats:byom:gloss-expired",
     ),
   ]);
 
@@ -95,6 +99,10 @@ export async function GET(req: NextRequest) {
         sanitizeRejections: Number(byom[2] ?? 0),
         handoffHits: Number(byom[3] ?? 0),
         handoffExpired: Number(byom[4] ?? 0),
+        explanationsOk: Number(byom[5] ?? 0),
+        explanationsFail: Number(byom[6] ?? 0),
+        glossHits: Number(byom[7] ?? 0),
+        glossExpired: Number(byom[8] ?? 0),
       },
       topPapers,
     },

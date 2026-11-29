@@ -17,6 +17,8 @@ type Props = {
    * Undefined on desktop (sidebar scrolls the whole list vertically).
    */
   compact?: boolean;
+  /** Who wrote the figure explanations, for attribution. */
+  explanationSource?: "muse-ember" | "byom";
   /** Carousel position info — only set on the carousel's active card */
   carousel?: {
     index: number;
@@ -26,20 +28,41 @@ type Props = {
   };
 };
 
-export default function FigureCard({ figure, active, arxivId, carousel, compact }: Props) {
+export default function FigureCard({ figure, active, arxivId, explanationSource, carousel, compact }: Props) {
   const [lightboxOpen, setLightboxOpen] = useState(false);
-  const clickable = !!figure.imageUrl || !!figure.tableHtml || !!figure.pdfPage;
+  const panelUrls = figure.imageUrls ?? (figure.imageUrl ? [figure.imageUrl] : []);
+  const clickable = panelUrls.length > 0 || !!figure.tableHtml || !!figure.pdfPage;
 
-  const body = figure.imageUrl ? (
+  const body = panelUrls.length > 0 ? (
     // Use <img> for both PNG and SVG — <object> swallows click events so it
-    // breaks the lightbox. Browsers render SVG in <img> fine.
-    // eslint-disable-next-line @next/next/no-img-element
-    <img
-      src={figure.imageUrl}
-      alt={figure.caption || figure.label}
-      className={`w-full object-contain dark:brightness-[0.94] ${compact ? "max-h-44" : "max-h-72"} ${clickable ? "pointer-events-none" : ""}`}
-      loading="lazy"
-    />
+    // breaks the lightbox. Browsers render SVG in <img> fine. Multi-panel
+    // figures (e.g. Attention Figure 2) render every panel, not just the first.
+    panelUrls.length === 1 ? (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        src={panelUrls[0]}
+        alt={figure.caption || figure.label}
+        className={`w-full object-contain dark:brightness-[0.94] ${compact ? "max-h-44" : "max-h-72"} ${clickable ? "pointer-events-none" : ""}`}
+        loading="lazy"
+      />
+    ) : (
+      <div
+        className={`flex gap-2 ${clickable ? "pointer-events-none" : ""}`}
+        role="group"
+        aria-label={`${figure.label} panels`}
+      >
+        {panelUrls.map((url, index) => (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            key={`${url}-${index}`}
+            src={url}
+            alt={figure.caption || figure.label}
+            className={`min-w-0 flex-1 object-contain dark:brightness-[0.94] ${compact ? "max-h-44" : "max-h-72"}`}
+            loading="lazy"
+          />
+        ))}
+      </div>
+    )
   ) : figure.tableHtml ? (
     <div className={`${compact ? "max-h-44" : "max-h-72"} overflow-auto font-reading text-[13px] leading-5 text-media-foreground [&_table]:border-collapse [&_th]:border-b [&_th]:border-media-border [&_th]:px-2 [&_th]:py-1 [&_th]:text-left [&_th]:align-top [&_th]:font-semibold [&_td]:border-b [&_td]:border-media-border/70 [&_td]:px-2 [&_td]:py-1 [&_td]:align-top [&_td]:break-words [&_td]:tabular-nums [&_tr:nth-child(even)]:bg-black/[0.035]`}>
       <div dangerouslySetInnerHTML={{ __html: figure.tableHtml }} />
@@ -162,6 +185,7 @@ export default function FigureCard({ figure, active, arxivId, carousel, compact 
         <FigureLightbox
           figure={figure}
           arxivId={arxivId}
+          explanationSource={explanationSource}
           onClose={() => setLightboxOpen(false)}
         />
       )}

@@ -131,6 +131,23 @@ describe("buildHandoffPayload", () => {
         }),
       ),
     ).toThrowError(PublishPayloadError);
+
+    expect(() =>
+      buildHandoffPayload(
+        validInput({
+          figures: [
+            {
+              id: "f1",
+              label: "Figure 1",
+              number: 1,
+              kind: "figure",
+              caption: "Figure 1: Results.",
+              imageUrls: ["https://example.com/f1.png"],
+            },
+          ],
+        }),
+      ),
+    ).toThrowError(PublishPayloadError);
   });
 
   it("rejects a bbox without a pdfPage", () => {

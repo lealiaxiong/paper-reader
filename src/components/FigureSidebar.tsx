@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { ReaderPayload } from "@/lib/types";
 import FigureCard from "./FigureCard";
-import { MUSE_EMBER_NOTE } from "./FigureExplanation";
+import { explanationNote } from "./FigureExplanation";
 
 type Props = {
   data: ReaderPayload;
@@ -126,7 +126,7 @@ export default function FigureSidebar({ data, activeParaId, activeFigureIds }: P
           <h2 className="font-sans text-xs font-semibold text-muted">Figures</h2>
           {hasExplanations && (
             <p className="mt-1 font-sans text-[11px] leading-tight text-subtle">
-              {MUSE_EMBER_NOTE}
+              {explanationNote(data.explanationSource)}
             </p>
           )}
         </div>
@@ -142,6 +142,7 @@ export default function FigureSidebar({ data, activeParaId, activeFigureIds }: P
               key={f.id}
               figure={f}
               arxivId={data.sourceId}
+              explanationSource={data.explanationSource}
               active={activeFigureIds.has(f.id)}
               carousel={
                 currentCarouselFigure?.id === f.id && carouselTotal > 1

@@ -6,7 +6,7 @@ export const instant = false;
 
 type Props = {
   params: Promise<{ source: string; id: string[] }>;
-  searchParams: Promise<{ h?: string | string[] }>;
+  searchParams: Promise<{ h?: string | string[]; e?: string | string[] }>;
 };
 
 export default async function ReadPage({ params, searchParams }: Props) {
@@ -16,13 +16,15 @@ export default async function ReadPage({ params, searchParams }: Props) {
 
   const query = await searchParams;
   const handoffSlug = typeof query.h === "string" ? query.h : undefined;
+  const glossSlug = typeof query.e === "string" ? query.e : undefined;
 
   return (
     <ReaderView
-      key={`${ref.source}:${ref.id}:${handoffSlug ?? ""}`}
+      key={`${ref.source}:${ref.id}:${handoffSlug ?? ""}:${glossSlug ?? ""}`}
       source={ref.source}
       sourceId={ref.id}
       handoffSlug={handoffSlug}
+      glossSlug={glossSlug}
     />
   );
 }

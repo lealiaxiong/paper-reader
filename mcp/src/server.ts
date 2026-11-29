@@ -6,6 +6,7 @@ import { z } from "zod";
 import {
   configFromEnv,
   formatPaperFormat,
+  publishExplanations,
   publishPaper,
 } from "./publish.js";
 
@@ -27,7 +28,7 @@ async function main(): Promise<void> {
     return;
   }
 
-  const server = new McpServer({ name: "paper-reader-mcp", version: "0.2.1" });
+  const server = new McpServer({ name: "paper-reader-mcp", version: "0.3.0" });
 
   server.registerTool(
     "paper_format",
@@ -71,6 +72,40 @@ async function main(): Promise<void> {
         const text = `${result.url} (expires ${result.expiresAt}${
           result.deduped ? "; deduped" : ""
         })`;
+        return {
+          content: [{ type: "text", text }],
+          isError: false,
+        };
+      } catch (error) {
+        const message =
+          error instanceof Error ? error.message : "Publish failed";
+        return {
+          content: [{ type: "text", text: `Error: ${message}` }],
+          isError: true,
+        };
+      }
+    },
+  );
+
+  server.registerTool(
+    "publish_explanations",
+    {
+      title: "Publish figure explanations for a paper",
+      description:
+        "Attaches plain-English figure glosses to a Paper Reader paper URL, or updates a BYOM handoff's glosses in place. Pass the paper's /read/arxiv/<id> URL (with ?h= for a BYOM handoff) and glosses keyed by figure id.",
+      inputSchema: {
+        paperUrl: z.string(),
+        explanations: z.record(z.string(), z.string()),
+      },
+    },
+    async (args) => {
+      try {
+        const config = configFromEnv();
+        const result = await publishExplanations(config, {
+          paperUrl: args.paperUrl,
+          explanations: args.explanations,
+        });
+        const text = `${result.url} (expires ${result.expiresAt})`;
         return {
           content: [{ type: "text", text }],
           isError: false,

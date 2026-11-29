@@ -29,7 +29,7 @@ Rules:
 - Inline math uses @@K0@@, @@K1@@, ... in html; raw TeX strings are in mathTex in the same order.
 - Captions are verbatim. Never invent numbers.
 - Every figure has either tableHtml or a 1-based pdfPage, optionally a normalized bbox [x, y, width, height] in [0, 1].
-- imageUrl is not accepted in v1.
+- imageUrl/imageUrls are not accepted in v1.
 - The server recomputes paraFigureMap; include it only to fill gaps.
 - Before publishing, ask the user where to save the payload as a JSON file. The suggested default is ~/Documents/paper-reader/payloads/paper-reader-<arxivId>.json; use the user-approved location and do not save it in the Paper Reader repository unless requested. On expiry, re-send that saved payload instead of extracting the PDF again.
 - A publish is accepted only for PDF-only arXiv papers. If arXiv HTML or ar5iv exists, use the normal reader instead.`;
@@ -254,4 +254,81 @@ export function formatPaperFormat(): string {
     "Worked example:",
     JSON.stringify(EXAMPLE, null, 2),
   ].join("\n");
+}
+
+export interface ExplanationsResult {
+  slug: string;
+  url: string;
+  expiresAt: string;
+  updated?: boolean;
+}
+
+export interface PublishExplanationsInput {
+  paperUrl: string;
+  explanations: Record<string, string>;
+}
+
+/**
+ * Parse a Paper Reader paper URL into the explanations-ingest addressing:
+ * `?h=<slug>` means attach to that handoff; otherwise the arXiv id in
+ * `/read/arxiv/<id>` gets an overlay. Accepts a full URL or a path.
+ */
+export function parsePaperUrl(paperUrl: string): {
+  arxivId?: string;
+  slug?: string;
+  eSlug?: string;
+} {
+  let url: URL;
+  try {
+    url = new URL(paperUrl, "https://paper-reader.example");
+  } catch {
+    throw new Error("paperUrl must be a valid Paper Reader paper URL");
+  }
+  const match = url.pathname.match(/^\/read\/arxiv\/(\d{4}\.\d{4,5})/);
+  const arxivId = match?.[1];
+  if (!arxivId) throw new Error("paperUrl must be a Paper Reader /read/arxiv/<id> URL");
+  const h = url.searchParams.get("h") ?? undefined;
+  const e = url.searchParams.get("e") ?? undefined;
+  return { arxivId, ...(h ? { slug: h } : {}), ...(e ? { eSlug: e } : {}) };
+}
+
+export async function publishExplanations(
+  config: ClientConfig,
+  input: PublishExplanationsInput,
+  fetchImpl: typeof fetch = fetch,
+): Promise<ExplanationsResult> {
+  const { arxivId, slug } = parsePaperUrl(input.paperUrl);
+  const payload: Record<string, unknown> = { explanations: input.explanations };
+  if (slug) {
+    payload.slug = slug;
+    payload.arxivId = arxivId;
+  } else {
+    payload.arxivId = arxivId;
+  }
+  const res = await fetchImpl(`${config.baseUrl}/api/explanations`, {
+    method: "POST",
+    headers: {
+      authorization: `Bearer ${config.token}`,
+      "content-type": "application/json",
+      accept: "application/json",
+    },
+    body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(60_000),
+  });
+
+  const body = await res.json().catch(() => null);
+  if (!res.ok || !body || typeof body !== "object") {
+    const error = body as { error?: PublishError };
+    throw new Error(
+      `${errorMessage(body, res.status)}${
+        error?.error?.code ? ` [${error.error.code}]` : ""
+      }`,
+    );
+  }
+
+  const result = body as ExplanationsResult;
+  if (typeof result.url !== "string" || typeof result.slug !== "string") {
+    throw new Error("Paper Reader explanations response was malformed");
+  }
+  return result;
 }

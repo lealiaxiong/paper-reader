@@ -1,6 +1,6 @@
 ---
 name: paper-reader
-description: Use when the user wants to read a PDF-only paper in Paper Reader, or wants an invented worked-example payload for testing. This skill extracts a paper with the user's model and publishes it through Paper Reader; the server never parses the PDF.
+description: Use when the user wants to read a PDF-only paper in Paper Reader, regenerate a paper's figure explanations with their own model, or wants an invented worked-example payload for testing. This skill extracts a paper with the user's model and publishes it through Paper Reader; the server never parses the PDF.
 ---
 
 # Paper Reader: bring your own model
@@ -56,6 +56,27 @@ The script tries `pdftoppm`, then `mutool`, then `pdfimages`. It writes one PNG 
 - `410` means the link expired; re-send the saved payload file with `publish_paper`. Do not re-read the PDF unless the paper or saved payload is stale.
 - `422` means the metadata or figure source was wrong; inspect the expected values in `details` and fix the payload.
 - `409 HTML_AVAILABLE` means the deterministic reader is preferable.
+
+## Regenerating explanations
+
+Use this when the user asks for figure or table explanations (or asks to
+replace the server's explanations with their model's). Prefer the
+deterministic reader: load `/read/arxiv/<id>`, use each figure or table's
+caption plus the paragraphs that cite it (from the reader's figure rail —
+tables share the same `f1`, `f2`, … ids as figures, with `kind: "table"`),
+and write glosses keyed by figure/table id.
+
+- One or two plain-English sentences per figure or table; plain text only, at
+  most 500 characters. Never invent numbers beyond the caption and citing text.
+- Call `publish_explanations` with the paper's URL and the glosses map, e.g.
+  `publish_explanations("https://paper-reader-omega.vercel.app/read/arxiv/<id>", { "f1": "…" })`.
+  For a BYOM paper, pass its `/read/arxiv/<id>?h=<slug>` URL so the glosses
+  update the handoff in place.
+- Return the URL the tool gives you: `/read/arxiv/<id>?e=<slug>` for an
+  overlay (or the same `?h=` URL for a handoff update). Tell the user it
+  expires like other capability links. Glosses replace the server's
+  explanations for those figures at render time; the paragraphs and figure
+  map are unchanged.
 
 ## Invented example
 

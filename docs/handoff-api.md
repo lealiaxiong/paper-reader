@@ -1,6 +1,6 @@
 # Ephemeral handoff API
 
-Status: design, not implemented. Companion to `docs/bring-your-own-model.md`. v1 is arXiv-only and pre-accounts: BYOM results are delivered through short-lived, unlisted capability links; the shared `paper:*` cache is never written, no PDFs are stored, and no figure assets are stored.
+Status: implemented for publish/handoff/explanations. Companion to `docs/bring-your-own-model.md`. v1 is arXiv-only and pre-accounts: BYOM results are delivered through short-lived, unlisted capability links; the shared `paper:*` cache is never written, no PDFs are stored, and no figure assets are stored.
 
 ## Goals
 
@@ -24,6 +24,7 @@ Status: design, not implemented. Companion to `docs/bring-your-own-model.md`. v1
 | `POST` | `/api/publish` | Validate a payload, create a handoff, return its URL. |
 | `GET` | `/api/handoff/<slug>` | Return the sanitized `ReaderPayload` + metadata. |
 | `POST` | `/api/explanations` | Attach glosses to a handoff, or create an overlay. |
+| `GET` | `/api/gloss/<slug>` | Return an overlay's glosses. |
 | `DELETE` | `/api/handoff/<slug>` | Takedown (publisher or admin token only). |
 | `GET` | `/read/arxiv/<id>?h=<slug>` | Render page from the handoff. |
 | `GET` | `/read/arxiv/<id>?e=<slug>` | Render deterministic page + gloss overlay. |

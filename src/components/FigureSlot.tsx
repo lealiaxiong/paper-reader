@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReaderPayload, Figure } from "@/lib/types";
 import FigureCard from "./FigureCard";
-import { MUSE_EMBER_NOTE } from "./FigureExplanation";
+import { explanationNote } from "./FigureExplanation";
 
 type Props = {
   data: ReaderPayload;
@@ -165,7 +165,7 @@ export default function FigureSlot({ data, activeParaId, activeFigureIds }: Prop
           </div>
           {hasExplanations && (
             <p className="px-4 pt-1 font-sans text-[11px] leading-tight text-subtle">
-              {MUSE_EMBER_NOTE}
+              {explanationNote(data.explanationSource)}
             </p>
           )}
           {/* Height is capped to the viewport so a tall image + long
@@ -188,6 +188,7 @@ export default function FigureSlot({ data, activeParaId, activeFigureIds }: Prop
                   <FigureCard
                     figure={f}
                     arxivId={data.sourceId}
+                    explanationSource={data.explanationSource}
                     active={activeFigureIds.has(f.id)}
                     compact
                   />

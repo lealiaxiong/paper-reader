@@ -93,3 +93,35 @@ export async function recordHandoffExpired(): Promise<void> {
     console.warn("Stats write failed:", err);
   }
 }
+
+export async function recordExplanationPublish(ok: boolean): Promise<void> {
+  const client = productionClient();
+  if (!client) return;
+  try {
+    await client.incr(
+      ok ? "stats:byom:explanations:ok" : "stats:byom:explanations:fail",
+    );
+  } catch (err) {
+    console.warn("Stats write failed:", err);
+  }
+}
+
+export async function recordGlossHit(): Promise<void> {
+  const client = productionClient();
+  if (!client) return;
+  try {
+    await client.incr("stats:byom:gloss-hits");
+  } catch (err) {
+    console.warn("Stats write failed:", err);
+  }
+}
+
+export async function recordGlossExpired(): Promise<void> {
+  const client = productionClient();
+  if (!client) return;
+  try {
+    await client.incr("stats:byom:gloss-expired");
+  } catch (err) {
+    console.warn("Stats write failed:", err);
+  }
+}

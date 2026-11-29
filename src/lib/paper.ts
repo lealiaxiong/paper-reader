@@ -537,7 +537,7 @@ export function extractPaper(
   // image exists.
   const merged = new Map<
     string,
-    { caption: string; label: string; number: number | null; kind: "figure" | "table"; imageUrl: string | null; tableHtml: string | null }
+    { caption: string; label: string; number: number | null; kind: "figure" | "table"; imageUrls: string[]; tableHtml: string | null }
   >();
 
   $("figure").each((_i: number, el: unknown) => {
@@ -558,13 +558,25 @@ export function extractPaper(
     const panelKey = rawId.replace(/\.sf\d+$/, "").replace(/\.fig\d+$/, "");
     const label = labelMatch ? labelMatch[1] : panelKey || `Figure ${merged.size + 1}`;
 
-    const raw =
-      $f.find("object[data]").first().attr("data") ??
-      $f.find("img[src]").first().attr("src");
+    // LaTeXML emits one logical figure as several panels: either several
+    // <img>/<object> children inside a single <figure> (Attention Figure 2:
+    // left + right halves), or several <figure> elements merged by the key
+    // below. Collect every panel image in document order; callers keep all.
+    const rawImageUrls: string[] = [];
+    $f.find("img[src], object[data]").each((_j: number, media: unknown) => {
+      const $media = $(media as never);
+      const resolved = resolveImageUrl(
+        $media.attr("data") ?? $media.attr("src"),
+        baseUrl,
+      );
+      if (resolved && !rawImageUrls.includes(resolved)) {
+        rawImageUrls.push(resolved);
+      }
+    });
 
     const $table = $f.find("table").first();
     let tableHtml: string | null = null;
-    if (!raw && $table.length) {
+    if (rawImageUrls.length === 0 && $table.length) {
       // Ship lean markup: our viewer styles tables with CSS, so LaTeXML's
       // class/id attributes (~55% of table bytes) are dead weight. Inline
       // style attributes stay for fidelity (colspan/rowspan are kept).
@@ -580,13 +592,14 @@ export function extractPaper(
     const key = `${kind}|${label.toLowerCase()}|${number ?? ""}|${panelKey}`;
     const existing = merged.get(key);
     if (existing) {
-      // Merge: prefer an image over nothing; keep the first tableHtml if
-      // the merged figure has none yet. Caption differences for panels are
-      // ignored (they describe the same figure/table).
-      if (!existing.imageUrl && raw) {
-        existing.imageUrl = resolveImageUrl(raw, baseUrl);
+      // Merge: append any new panel images; images win over tableHtml.
+      // Caption differences for panels are ignored (same figure/table).
+      if (rawImageUrls.length > 0) {
+        for (const url of rawImageUrls) {
+          if (!existing.imageUrls.includes(url)) existing.imageUrls.push(url);
+        }
         existing.tableHtml = null; // image wins over table
-      } else if (!existing.tableHtml && tableHtml) {
+      } else if (!existing.tableHtml && tableHtml && existing.imageUrls.length === 0) {
         existing.tableHtml = tableHtml;
       }
       // Keep the longest caption (most informative panel)
@@ -597,7 +610,7 @@ export function extractPaper(
         label,
         number,
         kind,
-        imageUrl: resolveImageUrl(raw, baseUrl),
+        imageUrls: rawImageUrls,
         tableHtml,
       });
     }
@@ -609,7 +622,10 @@ export function extractPaper(
     number: m.number,
     kind: m.kind,
     caption: m.caption,
-    imageUrl: m.imageUrl,
+    imageUrl: m.imageUrls[0] ?? null,
+    // Single-panel figures keep the legacy shape; multi-panel figures list
+    // every panel so the reader can render left + right halves together.
+    ...(m.imageUrls.length > 1 ? { imageUrls: [...m.imageUrls] } : {}),
     tableHtml: m.tableHtml,
   }));
 

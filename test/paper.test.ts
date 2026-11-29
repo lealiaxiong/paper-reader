@@ -445,6 +445,30 @@ describe("extractPaper (Attention fixture)", () => {
       Object.keys(buildRegexFigureMap(paper.paragraphs, paper.figures)),
     ).toHaveLength(13);
   });
+
+  it("keeps every panel of a multi-panel figure", () => {
+    const paper = attentionPaper();
+    // Figure 2 is one <figure> with two <img> panels (left + right halves);
+    // Figure 4/5 are SVG pairs. Single-panel figures stay imageUrls-free.
+    const fig2 = paper.figures.find((f) => f.label === "Figure 2");
+    expect(fig2?.imageUrls).toHaveLength(2);
+    expect(fig2?.imageUrls?.[0]).toContain("ModalNet-19.png");
+    expect(fig2?.imageUrls?.[1]).toContain("ModalNet-20.png");
+    expect(fig2?.imageUrl).toBe(fig2?.imageUrls?.[0]);
+    expect(fig2?.caption).toContain("(left) Scaled Dot-Product Attention");
+
+    const multiline = paper.figures.filter(
+      (f) => (f.imageUrls?.length ?? 0) > 1,
+    );
+    expect(multiline).toHaveLength(3);
+    for (const f of multiline) {
+      expect(f.imageUrls?.every((u) => /^https?:\/\//.test(u))).toBe(true);
+    }
+    const single = paper.figures.filter(
+      (f) => f.imageUrl && (f.imageUrls?.length ?? 0) <= 1,
+    );
+    expect(single.length).toBeGreaterThan(0);
+  });
 });
 
 describe("buildRegexFigureMap", () => {
