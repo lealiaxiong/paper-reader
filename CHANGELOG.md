@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 While the project is in `0.x`, breaking user-facing changes may ship in a minor
 release.
 
+## [0.4.0] - 2026-11-29
+
+### Added
+
+- BYOM figure explanations: `POST /api/explanations` + `GET /api/gloss/<slug>`
+  store ephemeral glosses (`gloss:v1` overlay for deterministic papers, in-place
+  updates for BYOM handoffs), merged at render time via `/read/arxiv/<id>?e=<slug>`
+  with overlay-wins precedence, a `localStorage` mirror keyed by arXiv ID, and
+  "provided by your model" attribution (including the "Your model" header pill).
+  The `publish_explanations` MCP tool (tools 0.3.0) exposes it to agents.
+- Multi-panel figures: every `<img>`/`<object>` panel of a logical figure is
+  kept (`imageUrls`) and rendered side by side.
+
+### Fixed
+
+- Multi-panel figures now honor the LaTeXML layout: panels separated by a
+  `.ltx_flex_break` render stacked top/bottom (Attention Figures 4/5) instead
+  of side by side, while break-free panels (Figure 2) stay one row.
+  The paper cache is bumped to `v5` so stale left-half-only payloads are dropped.
+
 ## [0.3.1] - 2026-11-28
 
 ### Fixed
@@ -112,6 +132,7 @@ updated, tests pass, and the production deployment is verified. Each release
 gets an annotated git tag (`vX.Y.Z`) and a GitHub Release with concise release
 notes; the changelog remains the complete record.
 
+[0.4.0]: https://github.com/lealiaxiong/paper-reader/releases/tag/v0.4.0
 [0.3.1]: https://github.com/lealiaxiong/paper-reader/releases/tag/v0.3.1
 [0.3.0]: https://github.com/lealiaxiong/paper-reader/releases/tag/v0.3.0
 [0.2.0]: https://github.com/lealiaxiong/paper-reader/releases/tag/v0.2.0
