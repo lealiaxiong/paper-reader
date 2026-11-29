@@ -11,15 +11,17 @@ description: Use when the user wants to read a PDF-only paper in Paper Reader, o
 2. If no deterministic reader exists, or the user wants an invented example, use this skill.
 3. Call `paper_format` first and use its schema and worked example.
 4. Read the PDF natively with the `read` tool. If that fails, follow [rasterization] below.
-5. Emit the payload, save it locally for renewal, then call `publish_paper`.
-6. Return the published URL. If the server says `HTML_AVAILABLE`, use its deterministic URL instead; retry on `RATE_LIMITED` or `METADATA_UNAVAILABLE`.
+5. Emit the payload. Before publishing, ask the user where to save it as a JSON file. Suggest `~/Documents/paper-reader/payloads/paper-reader-<arxivId>.json` by default; use the directory or filename they choose. Do not save payloads inside the paper-reader repository unless the user explicitly asks. Then call `publish_paper`.
+6. Return the published URL and the saved payload path. If the server says `HTML_AVAILABLE`, use its deterministic URL instead; retry on `RATE_LIMITED` or `METADATA_UNAVAILABLE`.
 
 ## Re-publishing after expiry
 
-Save the emitted payload to a local JSON file before publishing, such as
-`paper-reader-<arxivId>.json`. Treat that file as the reusable source of
-truth for the reading link. When the link expires, re-send the saved file with
-`publish_paper` instead of extracting the PDF again.
+Save the emitted payload to the user-approved JSON file and note its path.
+Treat that file as the reusable source of truth for the reading link. When the
+link expires, re-send the saved file with `publish_paper` instead of extracting
+the PDF again. If the user has not chosen a location, propose
+`~/Documents/paper-reader/payloads/paper-reader-<arxivId>.json` and wait for
+their confirmation before saving.
 
 ## Extraction contract
 

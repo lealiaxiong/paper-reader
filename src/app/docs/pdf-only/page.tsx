@@ -87,10 +87,13 @@ export default function PdfOnlyDocsPage() {
             about six hours (the reader shows the exact expiry).
           </p>
           <p>
-            The link expires, so save the JSON payload your agent sends and
-            keep the paper or its arXiv PDF for longer. When the link expires,
-            send the saved payload to <Code>publish_paper</Code> again instead
-            of re-reading the PDF.
+            The link expires, so tell your agent where to save the JSON payload
+            it sends and keep the paper or its arXiv PDF for longer. By
+            default, the agent should ask or propose{" "}
+            <Code>~/Documents/paper-reader/payloads/</Code> rather than storing
+            payloads inside the Paper Reader repository. When the link
+            expires, send the saved payload to{" "}
+            <Code>publish_paper</Code> again instead of re-reading the PDF.
           </p>
         </Section>
 
@@ -115,10 +118,10 @@ export default function PdfOnlyDocsPage() {
         <Section title="Agent-assisted reading (OpenCode)">
           <p>
             Clone the repository, install dependencies, build the local MCP
-            server, and install the skill. Ask your agent to save the JSON
-            payload it emits (for example,{" "}
-            <Code>paper-reader-&lt;your-id&gt;.json</Code>) so it can be
-            re-sent when the link expires:
+            server, and install the skill. Before it publishes, ask your
+            agent where to save the JSON payload it emits (for example,{" "}
+            <Code>~/Documents/paper-reader/payloads/paper-reader-&lt;your-id&gt;.json</Code>)
+            so it can be re-sent when the link expires:
           </p>
           <Pre>{`git clone https://github.com/lealiaxiong/paper-reader paper-reader
 cd paper-reader
