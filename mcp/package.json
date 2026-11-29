@@ -1,15 +1,45 @@
 {
   "name": "paper-reader-mcp",
-  "version": "0.1.0",
-  "private": true,
+  "version": "0.2.0",
   "type": "module",
-  "description": "Local stdio MCP server for Paper Reader BYOM publishing.",
+  "description": "Paper Reader MCP tools and OpenCode skill for BYOM publishing.",
+  "keywords": [
+    "paper-reader",
+    "mcp",
+    "opencode",
+    "arxiv",
+    "byom"
+  ],
+  "homepage": "https://paper-reader-omega.vercel.app/docs/pdf-only",
+  "bugs": {
+    "url": "https://github.com/lealiaxiong/paper-reader/issues"
+  },
+  "license": "MIT",
+  "author": "lealiaxiong",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lealiaxiong/paper-reader.git",
+    "directory": "mcp"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "files": [
+    "dist",
+    "skills",
+    "README.md",
+    "LICENSE"
+  ],
   "main": "dist/server.js",
   "bin": {
     "paper-reader-mcp": "dist/server.js"
   },
+  "engines": {
+    "node": ">=18"
+  },
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "tsc -p tsconfig.build.json && rm -rf dist/skills && mkdir -p dist/skills && cp -R ../.opencode/skills/paper-reader dist/skills/paper-reader && cp ../.opencode/skills/paper-reader/opencode.json.example dist/opencode.json.example",
+    "prepack": "npm run build",
     "test": "vitest run --config ../../vitest.config.ts mcp/src",
     "typecheck": "tsc --noEmit --project tsconfig.json"
   },

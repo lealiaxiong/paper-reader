@@ -1,3 +1,6 @@
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   EXAMPLE,
@@ -6,6 +9,7 @@ import {
   formatPaperFormat,
   publishPaper,
 } from "../mcp/src/publish";
+import { install, opencodeConfig } from "../mcp/src/install";
 
 function fakeFetch(response: unknown, status = 201, ok = true) {
   const fn = vi.fn(async () => ({
@@ -26,11 +30,14 @@ function env(overrides: Partial<NodeJS.ProcessEnv> = {}) {
 }
 
 describe("configFromEnv", () => {
-  it("requires a URL and token", () => {
-    expect(() => configFromEnv(env({}))).toThrow("PAPER_READER_URL");
-    expect(() =>
-      configFromEnv(env({ PAPER_READER_URL: "https://paper-reader.example" })),
-    ).toThrow("PAPER_READER_TOKEN");
+  it("defaults PAPER_READER_URL to the hosted Paper Reader deployment", () => {
+    expect(() => configFromEnv(env({}))).toThrow("PAPER_READER_TOKEN");
+    expect(
+      configFromEnv(env({ PAPER_READER_TOKEN: "secret" })).baseUrl,
+    ).toBe("https://paper-reader-omega.vercel.app");
+    expect(
+      configFromEnv(env({ PAPER_READER_URL: "https://paper-reader.example", PAPER_READER_TOKEN: "secret" })).baseUrl,
+    ).toBe("https://paper-reader.example");
   });
 
   it("accepts https and localhost but not plain http elsewhere", () => {
@@ -116,5 +123,47 @@ describe("publishPaper", () => {
   it("rejects malformed success bodies", async () => {
     fakeFetch({ url: 1, slug: "x", expiresAt: "", deduped: false });
     await expect(publishPaper(config, payload)).rejects.toThrow("malformed");
+  });
+});
+
+describe("installer", () => {
+  it("generates the hosted MCP configuration", () => {
+    expect(opencodeConfig("/tmp/paper-reader-mcp/dist/server.js")).toEqual({
+      mcp: {
+        "paper-reader": {
+          type: "local",
+          command: [process.execPath, "/tmp/paper-reader-mcp/dist/server.js"],
+          environment: {
+            PAPER_READER_URL: "https://paper-reader-omega.vercel.app",
+            PAPER_READER_TOKEN: "{env:PAPER_READER_TOKEN}",
+          },
+        },
+      },
+    });
+  });
+
+  it("copies the bundled skill without a repository checkout", () => {
+    const root = mkdtempSync(join(tmpdir(), "paper-reader-mcp-test-"));
+    const logs: string[] = [];
+    try {
+      const { target, config } = install({
+        args: ["install"],
+        env: { PAPER_READER_SKILL_HOME: join(root, "skill") },
+        log: (message) => logs.push(message),
+      });
+
+      expect(existsSync(join(target, "SKILL.md"))).toBe(true);
+      expect(existsSync(join(target, "scripts", "crop-figures.mjs"))).toBe(true);
+      expect(config.mcp["paper-reader"]).toMatchObject({
+        command: [process.execPath, expect.stringContaining("server.js")],
+        environment: {
+          PAPER_READER_URL: "https://paper-reader-omega.vercel.app",
+          PAPER_READER_TOKEN: "{env:PAPER_READER_TOKEN}",
+        },
+      });
+      expect(logs.join("\n")).toContain("Paper Reader skill installed");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 });

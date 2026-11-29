@@ -186,10 +186,13 @@ export interface ClientConfig {
   token: string;
 }
 
+export const DEFAULT_PAPER_READER_URL =
+  "https://paper-reader-omega.vercel.app";
+
 export function configFromEnv(
   env: Partial<NodeJS.ProcessEnv> = process.env,
 ): ClientConfig {
-  const rawUrl = env.PAPER_READER_URL?.trim() ?? "";
+  const rawUrl = env.PAPER_READER_URL?.trim() || DEFAULT_PAPER_READER_URL;
   const token = env.PAPER_READER_TOKEN?.trim() ?? "";
   if (!rawUrl) throw new Error("PAPER_READER_URL is required");
   if (!token) throw new Error("PAPER_READER_TOKEN is required");

@@ -10,6 +10,13 @@ import {
 } from "./publish.js";
 
 async function main(): Promise<void> {
+  const installArgs = new Set(process.argv.slice(2));
+  if (installArgs.has("install")) {
+    const { install } = await import("./install.js");
+    install({ args: process.argv.slice(2) });
+    return;
+  }
+
   const server = new McpServer({ name: "paper-reader-mcp", version: "0.1.0" });
 
   server.registerTool(

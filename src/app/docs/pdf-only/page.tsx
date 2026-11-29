@@ -117,41 +117,30 @@ export default function PdfOnlyDocsPage() {
 
         <Section title="Agent-assisted reading (OpenCode)">
           <p>
-            Clone the repository, install dependencies, build the local MCP
-            server, and install the skill. Before it publishes, ask your
-            agent where to save the JSON payload it emits (for example,{" "}
-            <Code>~/Documents/paper-reader/payloads/paper-reader-&lt;your-id&gt;.json</Code>)
-            so it can be re-sent when the link expires:
+            Install the published tools; no repository clone or build is
+            required. The installer copies the skill to your OpenCode skills
+            directory and prints the MCP configuration.
           </p>
-          <Pre>{`git clone https://github.com/lealiaxiong/paper-reader paper-reader
-cd paper-reader
-npm --prefix mcp install && npm --prefix mcp run build
-mkdir -p ~/.opencode/skills
-cp -R "$PWD/.opencode/skills/paper-reader" ~/.opencode/skills/`}</Pre>
+          <Pre>{`npx -y paper-reader-mcp install`}</Pre>
           <p>
-            The hosted Paper Reader deployment is{" "}
-            <a
-              href="https://paper-reader-omega.vercel.app"
-              className="text-accent underline decoration-accent/40 underline-offset-2 hover:text-accent-strong"
-            >
-              paper-reader-omega.vercel.app
-            </a>
-            . Until account-issued credentials are available, export your
-            publisher token before launching OpenCode:
+            Before its next publish, ask your agent where to save the JSON
+            payload it emits (for example,{" "}
+            <Code>
+              ~/Documents/paper-reader/payloads/paper-reader-&lt;your-id&gt;.json
+            </Code>
+            ) so it can be re-sent when the link expires:
           </p>
           <Pre>{`export PAPER_READER_TOKEN='your-publisher-token'`}</Pre>
           <p>
-            Add the block below to the <Code>opencode.json</Code> that OpenCode
-            loads (global config or project root), keeping any existing keys.
-            Use the absolute path to <Code>mcp/dist/server.js</Code> from your
-            cloned checkout. A future tools package will provide a one-command
-            installer that writes the skill and MCP configuration for you.
+            Add the printed MCP block to the <Code>opencode.json</Code> that
+            OpenCode loads (global config or project root), keeping any
+            existing keys:
           </p>
           <Pre>{`{
   "mcp": {
     "paper-reader": {
       "type": "local",
-      "command": ["node", "/absolute/path/to/paper-reader/mcp/dist/server.js"],
+      "command": ["npx", "-y", "paper-reader-mcp"],
       "environment": {
         "PAPER_READER_URL": "https://paper-reader-omega.vercel.app",
         "PAPER_READER_TOKEN": "{env:PAPER_READER_TOKEN}"
@@ -197,10 +186,10 @@ cp -R "$PWD/.opencode/skills/paper-reader" ~/.opencode/skills/`}</Pre>
           <List
             items={[
               <span key="mcp">
-                MCP does not load: verify the server path exists, restart
-                OpenCode, and run{" "}
-                <Code>node /absolute/path/to/paper-reader/mcp/dist/server.js</Code>{" "}
-                to see startup errors.
+                MCP does not load: verify the package is installed and restart
+                OpenCode. Run{" "}
+                <Code>npx -y paper-reader-mcp --check</Code> or check the logs
+                from the MCP command to see startup errors.
               </span>,
               <span key="token">
                 <Code>401 UNAUTHORIZED</Code> or{" "}
