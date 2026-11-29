@@ -58,6 +58,7 @@ const FigureSchema = z
     caption: z.string().min(1).max(5_000),
     imageUrl: z.unknown().optional(),
     imageUrls: z.unknown().optional(),
+    panelRows: z.unknown().optional(),
     tableHtml: z.string().max(200_000).nullable().optional(),
     explanation: z.string().max(500).optional(),
     pdfPage: z.number().int().min(1).max(MAX_PDF_PAGE).optional(),
@@ -121,12 +122,13 @@ function sanitizeParagraph(input: PublishInput["paragraphs"][number]): Paragraph
 function sanitizeFigure(input: PublishInput["figures"][number]): Figure {
   if (
     (input.imageUrl !== undefined && input.imageUrl !== null) ||
-    (input.imageUrls !== undefined && input.imageUrls !== null)
+    (input.imageUrls !== undefined && input.imageUrls !== null) ||
+    (input.panelRows !== undefined && input.panelRows !== null)
   ) {
     throw new PublishPayloadError(
       "INVALID_FIGURE_SOURCE",
       422,
-      `Figure ${input.id} must not use imageUrl/imageUrls in v1; use tableHtml or pdfPage/bbox.`,
+      `Figure ${input.id} must not use imageUrl/imageUrls/panelRows in v1; use tableHtml or pdfPage/bbox.`,
     );
   }
 

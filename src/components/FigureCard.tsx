@@ -31,6 +31,21 @@ type Props = {
 export default function FigureCard({ figure, active, arxivId, explanationSource, carousel, compact }: Props) {
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const panelUrls = figure.imageUrls ?? (figure.imageUrl ? [figure.imageUrl] : []);
+  // Stacked multi-row figures (LaTeXML .ltx_flex_break) render as stacked
+  // rows; everything else is one row. Invalid rows fall back to one row.
+  const validRows =
+    figure.panelRows &&
+    figure.panelRows.length > 0 &&
+    figure.panelRows.every(
+      (row) =>
+        Array.isArray(row) &&
+        row.length > 0 &&
+        row.every((idx) => Number.isInteger(idx) && idx >= 0 && idx < panelUrls.length),
+    )
+      ? figure.panelRows
+      : panelUrls.length > 0
+        ? [panelUrls.map((_, idx) => idx)]
+        : [];
   const clickable = panelUrls.length > 0 || !!figure.tableHtml || !!figure.pdfPage;
 
   const body = panelUrls.length > 0 ? (
@@ -46,20 +61,23 @@ export default function FigureCard({ figure, active, arxivId, explanationSource,
         loading="lazy"
       />
     ) : (
-      <div
-        className={`flex gap-2 ${clickable ? "pointer-events-none" : ""}`}
-        role="group"
-        aria-label={`${figure.label} panels`}
-      >
-        {panelUrls.map((url, index) => (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            key={`${url}-${index}`}
-            src={url}
-            alt={figure.caption || figure.label}
-            className={`min-w-0 flex-1 object-contain dark:brightness-[0.94] ${compact ? "max-h-44" : "max-h-72"}`}
-            loading="lazy"
-          />
+      <div className={`flex flex-col gap-2 ${clickable ? "pointer-events-none" : ""}`}>
+        {validRows.map((row, rowIdx) => (
+          <div key={rowIdx} className="flex gap-2" role="group" aria-label={`${figure.label} panels`}>
+            {row.map((panelIdx) => {
+              const url = panelUrls[panelIdx];
+              return (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  key={`${url}-${panelIdx}`}
+                  src={url}
+                  alt={figure.caption || figure.label}
+                  className={`min-w-0 flex-1 object-contain dark:brightness-[0.94] ${compact ? "max-h-44" : "max-h-72"}`}
+                  loading="lazy"
+                />
+              );
+            })}
+          </div>
         ))}
       </div>
     )

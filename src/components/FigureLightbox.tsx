@@ -54,6 +54,19 @@ export default function FigureLightbox({ figure, arxivId, explanationSource, onC
 
   const panelUrls =
     figure.imageUrls ?? (figure.imageUrl ? [figure.imageUrl] : []);
+  const validRows =
+    figure.panelRows &&
+    figure.panelRows.length > 0 &&
+    figure.panelRows.every(
+      (row) =>
+        Array.isArray(row) &&
+        row.length > 0 &&
+        row.every((idx) => Number.isInteger(idx) && idx >= 0 && idx < panelUrls.length),
+    )
+      ? figure.panelRows
+      : panelUrls.length > 0
+        ? [panelUrls.map((_, idx) => idx)]
+        : [];
 
   return createPortal(
     <div
@@ -89,19 +102,22 @@ export default function FigureLightbox({ figure, arxivId, explanationSource, onC
             />
           </div>
         ) : panelUrls.length > 1 ? (
-          <div
-            className="flex gap-3 rounded-lg border border-media-border bg-media p-3"
-            role="group"
-            aria-label={`${figure.label} panels`}
-          >
-            {panelUrls.map((url, index) => (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                key={`${url}-${index}`}
-                src={url}
-                alt={figure.caption || figure.label}
-                className="min-w-0 flex-1 object-contain dark:brightness-[0.94] max-h-[68vh]"
-              />
+          <div className="flex flex-col gap-3 rounded-lg border border-media-border bg-media p-3">
+            {validRows.map((row, rowIdx) => (
+              <div key={rowIdx} className="flex gap-3" role="group" aria-label={`${figure.label} panels`}>
+                {row.map((panelIdx) => {
+                  const url = panelUrls[panelIdx];
+                  return (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      key={`${url}-${panelIdx}`}
+                      src={url}
+                      alt={figure.caption || figure.label}
+                      className="min-w-0 flex-1 object-contain dark:brightness-[0.94] max-h-[68vh]"
+                    />
+                  );
+                })}
+              </div>
             ))}
           </div>
         ) : figure.tableHtml ? (

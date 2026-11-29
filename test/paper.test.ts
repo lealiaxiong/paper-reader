@@ -449,13 +449,20 @@ describe("extractPaper (Attention fixture)", () => {
   it("keeps every panel of a multi-panel figure", () => {
     const paper = attentionPaper();
     // Figure 2 is one <figure> with two <img> panels (left + right halves);
-    // Figure 4/5 are SVG pairs. Single-panel figures stay imageUrls-free.
+    // Figure 4/5 are SVG pairs stacked top/bottom via .ltx_flex_break.
+    // Single-panel figures stay imageUrls-free.
     const fig2 = paper.figures.find((f) => f.label === "Figure 2");
     expect(fig2?.imageUrls).toHaveLength(2);
     expect(fig2?.imageUrls?.[0]).toContain("ModalNet-19.png");
     expect(fig2?.imageUrls?.[1]).toContain("ModalNet-20.png");
     expect(fig2?.imageUrl).toBe(fig2?.imageUrls?.[0]);
+    expect(fig2?.panelRows).toBeUndefined();
     expect(fig2?.caption).toContain("(left) Scaled Dot-Product Attention");
+
+    const fig4 = paper.figures.find((f) => f.label === "Figure 4");
+    const fig5 = paper.figures.find((f) => f.label === "Figure 5");
+    expect(fig4?.panelRows).toEqual([[0], [1]]);
+    expect(fig5?.panelRows).toEqual([[0], [1]]);
 
     const multiline = paper.figures.filter(
       (f) => (f.imageUrls?.length ?? 0) > 1,

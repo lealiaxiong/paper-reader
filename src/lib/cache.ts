@@ -5,9 +5,10 @@ import { redis } from "./redis";
 /**
  * Bump when the payload shape or extraction logic changes, so the durable
  * cache never serves stale entries across deploys. v3 adds source-aware
- * paper references; v4 adds multi-panel figure images (`imageUrls`).
+ * paper references; v4 adds multi-panel figure images (`imageUrls`);
+ * v5 adds multi-panel row grouping (`panelRows`).
  */
-const CACHE_VERSION = "v4";
+const CACHE_VERSION = "v5";
 
 const CACHE_TTL_SECONDS = 24 * 60 * 60;
 

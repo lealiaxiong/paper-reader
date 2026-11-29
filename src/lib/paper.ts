@@ -537,7 +537,7 @@ export function extractPaper(
   // image exists.
   const merged = new Map<
     string,
-    { caption: string; label: string; number: number | null; kind: "figure" | "table"; imageUrls: string[]; tableHtml: string | null }
+    { caption: string; label: string; number: number | null; kind: "figure" | "table"; imageUrls: string[]; panelRows: number[][]; tableHtml: string | null }
   >();
 
   $("figure").each((_i: number, el: unknown) => {
@@ -562,17 +562,30 @@ export function extractPaper(
     // <img>/<object> children inside a single <figure> (Attention Figure 2:
     // left + right halves), or several <figure> elements merged by the key
     // below. Collect every panel image in document order; callers keep all.
+    //
+    // Layout is deterministic: panels flow in one row unless a
+    // `.ltx_flex_break` div forces a new row (Attention Figure 4/5 stack
+    // top/bottom with a break between full-width cells). Record the row
+    // grouping alongside the images.
     const rawImageUrls: string[] = [];
-    $f.find("img[src], object[data]").each((_j: number, media: unknown) => {
+    const panelRows: number[][] = [];
+    let currentRow: number[] = [];
+    $f.find("img[src], object[data], .ltx_flex_break").each((_j: number, media: unknown) => {
       const $media = $(media as never);
+      if ($media.hasClass("ltx_flex_break")) {
+        if (currentRow.length > 0) panelRows.push(currentRow);
+        currentRow = [];
+        return;
+      }
       const resolved = resolveImageUrl(
         $media.attr("data") ?? $media.attr("src"),
         baseUrl,
       );
       if (resolved && !rawImageUrls.includes(resolved)) {
-        rawImageUrls.push(resolved);
+        currentRow.push(rawImageUrls.push(resolved) - 1);
       }
     });
+    if (currentRow.length > 0) panelRows.push(currentRow);
 
     const $table = $f.find("table").first();
     let tableHtml: string | null = null;
@@ -595,8 +608,27 @@ export function extractPaper(
       // Merge: append any new panel images; images win over tableHtml.
       // Caption differences for panels are ignored (same figure/table).
       if (rawImageUrls.length > 0) {
+        const globalIndex = new Map<string, number>();
         for (const url of rawImageUrls) {
-          if (!existing.imageUrls.includes(url)) existing.imageUrls.push(url);
+          if (!existing.imageUrls.includes(url)) {
+            existing.imageUrls.push(url);
+          }
+          globalIndex.set(url, existing.imageUrls.indexOf(url));
+        }
+        const mappedRows = panelRows
+          .map((row) =>
+            row
+              .map((local) => globalIndex.get(rawImageUrls[local]) ?? -1)
+              .filter((idx) => idx >= 0),
+          )
+          .filter((row) => row.length > 0);
+        if (existing.panelRows.length === 0) {
+          existing.panelRows = mappedRows;
+        } else if (existing.panelRows.length === 1 && mappedRows.length === 1) {
+          // Side-by-side split panels stay one row.
+          existing.panelRows[0].push(...mappedRows[0]);
+        } else {
+          existing.panelRows.push(...mappedRows);
         }
         existing.tableHtml = null; // image wins over table
       } else if (!existing.tableHtml && tableHtml && existing.imageUrls.length === 0) {
@@ -611,6 +643,7 @@ export function extractPaper(
         number,
         kind,
         imageUrls: rawImageUrls,
+        panelRows,
         tableHtml,
       });
     }
@@ -626,6 +659,10 @@ export function extractPaper(
     // Single-panel figures keep the legacy shape; multi-panel figures list
     // every panel so the reader can render left + right halves together.
     ...(m.imageUrls.length > 1 ? { imageUrls: [...m.imageUrls] } : {}),
+    // Stacked multi-row figures record their grouping; one-row figures omit it.
+    ...(m.imageUrls.length > 1 && m.panelRows.length > 1
+      ? { panelRows: m.panelRows.map((row) => [...row]) }
+      : {}),
     tableHtml: m.tableHtml,
   }));
 

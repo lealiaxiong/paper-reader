@@ -81,7 +81,7 @@ describe("paper format", () => {
     expect(text).toContain("arxivId");
     expect(text).toContain('"pattern": "^\\\\d{4}\\\\.\\\\d{4,5}$"');
     expect(text).toContain("@@K0@@");
-    expect(text).toContain("imageUrl/imageUrls are not accepted in v1");
+    expect(text).toContain("imageUrl/imageUrls/panelRows are not accepted in v1");
     expect(SCHEMA).toEqual(
       expect.objectContaining({
         type: "object",
