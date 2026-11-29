@@ -133,14 +133,16 @@ cp -R "$PWD/.opencode/skills/paper-reader" ~/.opencode/skills/`}</Pre>
             >
               paper-reader-omega.vercel.app
             </a>
-            . Export your publisher token before launching OpenCode:
+            . Until account-issued credentials are available, export your
+            publisher token before launching OpenCode:
           </p>
           <Pre>{`export PAPER_READER_TOKEN='your-publisher-token'`}</Pre>
           <p>
             Add the block below to the <Code>opencode.json</Code> that OpenCode
             loads (global config or project root), keeping any existing keys.
             Use the absolute path to <Code>mcp/dist/server.js</Code> from your
-            cloned checkout.
+            cloned checkout. A future tools package will provide a one-command
+            installer that writes the skill and MCP configuration for you.
           </p>
           <Pre>{`{
   "mcp": {

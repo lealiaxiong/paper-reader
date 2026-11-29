@@ -2,6 +2,11 @@
 
 Local stdio [Model Context Protocol](https://modelcontextprotocol.io/) server for Paper Reader BYOM publishing.
 
+This package will move to a standalone tools repository and npm distribution;
+see the roadmap. Accounts will become the primary identity mechanism, while
+local stdio clients use an account-issued API credential rather than a shared
+publisher token.
+
 ## Tools
 
 - `paper_format`: returns the publish JSON Schema and a worked example.

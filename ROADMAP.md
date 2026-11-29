@@ -205,6 +205,9 @@ server converter.
   with no shared BYOM cache and no server-stored PDFs.
 - **Server-PDF gate.** Explicitly decide whether M8 is ever needed, based on the
   share of users without an agent and observed failures.
+- **Accounts and identity order.** Confirm that accounts are the first durable
+  user identity: beta tokens and saved payloads must resolve to user-owned
+  sessions before anonymous BYOM publishing is broadened.
 
 **Likely files:** `docs/bring-your-own-model.md` (spike notes), follow-up notes
 here, throwaway scripts under `scripts/`.
@@ -301,6 +304,15 @@ working reader URL, with no account.
 - **Standalone distribution:** move the skill and MCP server into a dedicated
   tools repository and publish `paper-reader-mcp` to npm. A user should install
   the skill and MCP without cloning or building Paper Reader.
+- Ship a one-command installer that copies the skill to the right local skill
+  directory, prints the OpenCode block, and validates or repairs MCP
+  configuration. Desktop/CLI users do not paste JSON paths or shell exports by
+  hand.
+- Default `PAPER_READER_URL` to the hosted Paper Reader deployment; override
+  only for local development.
+- Preserve the operator-issued beta-token flow until M6 replaces it with
+  account-issued credentials. Until then, send users to the hosted
+  `docs/pdf-only` guide for the token request flow.
 - Keep Paper Reader as the hosted API and validation boundary; the tools
   repository owns the skill, MCP transport, publishing client, and user install
   experience.
@@ -323,7 +335,9 @@ working reader URL, with no account.
 **Likely files:** the dedicated tools repository owns the stdio server,
 skill, example payloads, installer, tests, and npm package metadata. This
 repository retains the reader/host implementation, `POST /api/publish`,
-handoff validation, metrics, and API documentation.
+handoff validation, metrics, and API documentation. Client-specific adapters
+may be separate folders/resources in the tools repository; they share the
+hosted API and do not change the payload contract.
 
 **Acceptance criteria:** A clean machine can install the standalone tools with
 one command, add the skill, run one command, and open the resulting handoff URL
@@ -434,12 +448,22 @@ packaging; sync jank; mobile performance.
 ### M6 — Accounts and reading history (decoupled)
 
 **Goal:** Add identity for history, private uploads, and retention — never as a
-gate on public reading.
+gate on public reading. This is the first durable user identity layer:
+anonymous BYOM remains available, but durable publishing and private work
+require a user identity.
 
 **Tasks:**
 
 - Choose an auth/database provider and add server-only `getCurrentUser()` /
   `requireUser()` helpers.
+- Add account-issued API credentials for publishing. Migrate
+  `PUBLISH_TOKENS` into per-user tokens or sessions while preserving any live
+  beta tokens during the transition.
+- Make web Claude and ChatGPT-capable surfaces use account session/OAuth
+  credentials rather than forwarding a long-lived publisher token. Local
+  clients may use stdio plus the same account credential.
+- Remove or phase out operator-issued `PUBLISH_TOKENS` once account issuance
+  is live.
 - Add a history table for arXiv, BYOM, and upload entries, recording source,
   paper ID, title, format, provenance, and last-opened time.
 - Add a history view with open, remove, and clear-all actions, plus delete-account
@@ -450,9 +474,11 @@ gate on public reading.
 **Likely files:** auth helpers in `src/lib/`, new `src/app/account/` and history
 UI, database migrations, API routes under `src/app/api/history/`.
 
-**Acceptance criteria:** Same history across devices; no cross-user reads;
-anonymous reads create no rows; auth failure never blocks reading; deletion
-removes data and storage.
+**Acceptance criteria:** Same history across devices; one user can issue a
+revocable publishing credential from the account settings; local and web
+clients use the same identity without shared or long-lived publisher tokens;
+no cross-user reads; anonymous reads create no rows; auth failure never blocks
+reading; deletion removes data and storage.
 
 **Risks:** Accidentally turning reading into an account wall; RLS mistakes;
 auth UX and email deliverability.
@@ -623,7 +649,9 @@ attribution.
 ## 13. Open decisions
 
 1. **Client rollout order and transport.** OpenCode local stdio first, then
-   remote HTTP for Claude/ChatGPT. Confirm timing.
+   Claude and ChatGPT adapters. Confirm whether local Claude Desktop/Code and
+   desktop ChatGPT reuse the same local MCP transport, and whether web Claude
+   or ChatGPT needs a hosted remote connector before broad rollout.
 2. **M8 trigger threshold.** What adoption or failure rate justifies a server
    converter?
 3. **Upload retention defaults.** Fixed TTL vs. user-pinned storage.

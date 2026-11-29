@@ -92,13 +92,17 @@ never write `paper:*`. Figures may use `tableHtml` or `pdfPage`/`bbox`;
 
 ### OpenCode skill and MCP
 
-The repository ships a local MCP server in `mcp/` and an OpenCode skill in
-`.opencode/skills/paper-reader/`. The server exposes `paper_format` and
-`publish_paper`; the skill uses native `read` for PDFs and falls back to
+The repository currently ships a local MCP server in `mcp/` and an OpenCode
+skill in `.opencode/skills/paper-reader/`. The server exposes `paper_format`
+and `publish_paper`; the skill uses native `read` for PDFs and falls back to
 `scripts/crop-figures.mjs` for page rasters. Build the server with
 `npm --prefix mcp run build`, then add it to `opencode.json` as in
-`mcp/README.md`. `publish_explanations` is documented but not exported until
-the server overlay endpoint lands.
+`mcp/README.md`. Until M3 distribution is complete, continue using this repo
+for setup. A future tools package will provide one-command installation,
+local stdio MCP support, and account-issued credentials. Web Claude and
+ChatGPT surfaces will use hosted connector/session credentials rather than a
+shared publisher token where supported. `publish_explanations` is documented
+but not exported until the server overlay endpoint lands.
 
 ## Deployment
 
