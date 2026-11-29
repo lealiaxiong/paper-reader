@@ -16,6 +16,19 @@ The installer:
 2. Prints an MCP `opencode.json` block for the installed `paper-reader-mcp` command.
 3. Uses the hosted Paper Reader deployment by default.
 
+To merge the MCP entry into an existing `opencode.json` instead of copying the
+printed block by hand (the file is validated; other keys are preserved):
+
+```sh
+npx -y paper-reader-mcp install --opencode-path ./opencode.json
+```
+
+Verify the installation any time with:
+
+```sh
+npx -y paper-reader-mcp install --check
+```
+
 Then set the publisher token in the shell that launches OpenCode:
 
 ```sh
@@ -52,6 +65,15 @@ PUBLISH_TOKENS='your-publisher-token' npm run dev
 
 - `paper_format`: returns the publish JSON Schema and a worked example.
 - `publish_paper`: posts a payload to `POST /api/publish` and returns the ephemeral reader URL.
+
+## Compatibility
+
+`paper-reader-mcp` is versioned independently of the Paper Reader app. The
+0.2.x line targets the app's publish API v1 (handoff v1, `?h=` offers,
+`pdfPage`/`bbox` figure crops) and only needs the hosted deployment's
+`POST /api/publish` contract. Payload evolution stays additive: a newer tools
+release keeps working against an older hosted deployment, and the app rejects
+unknown fields rather than silently accepting schema drift.
 
 ## Environment
 

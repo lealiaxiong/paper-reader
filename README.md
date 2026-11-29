@@ -92,16 +92,28 @@ never write `paper:*`. Figures may use `tableHtml` or `pdfPage`/`bbox`;
 
 ### OpenCode skill and MCP
 
-The repository currently ships a local MCP server in `mcp/` and an OpenCode
-skill in `.opencode/skills/paper-reader/`. The server exposes `paper_format`
-and `publish_paper`; the skill uses native `read` for PDFs and falls back to
-`scripts/crop-figures.mjs` for page rasters. Build the server with
-`npm --prefix mcp run build`, then add it to `opencode.json` as in
-`mcp/README.md`. Until M3 distribution is complete, continue using this repo
-for setup. A future tools package will provide one-command installation,
-local stdio MCP support, and account-issued credentials. Web Claude and
-ChatGPT surfaces will use hosted connector/session credentials rather than a
-shared publisher token where supported. `publish_explanations` is documented
+The tools are published as [`paper-reader-mcp`](https://www.npmjs.com/package/paper-reader-mcp)
+(npm, independent SemVer — currently 0.2.x for the publish API v1 / handoff v1
+contract). Install without cloning this repo:
+
+```bash
+npx -y paper-reader-mcp install
+```
+
+This copies the bundled skill to `~/.opencode/skills/paper-reader/` and prints
+the MCP block for `opencode.json`. To merge the entry into an existing config
+file (validating it and preserving other keys) instead of copying by hand,
+run `npx -y paper-reader-mcp install --opencode-path ./opencode.json`. Check
+the installation with `npx -y paper-reader-mcp install --check`. The server
+exposes `paper_format` and `publish_paper`; the skill in
+`.opencode/skills/paper-reader/` (the source the npm package bundles) uses
+native `read` for PDFs and falls back to `scripts/crop-figures.mjs` for page
+rasters. Publishing runs against the hosted deployment by default
+(`PAPER_READER_URL` overrides only for local development) and stays beta-gated
+by an operator-issued publisher token until M6 replaces it with
+account-issued credentials; see `/docs/pdf-only` for the token request flow.
+Local development from source still works: `npm --prefix mcp run build`, then
+add the server as in `mcp/README.md`. `publish_explanations` is documented
 but not exported until the server overlay endpoint lands.
 
 ## Deployment

@@ -1,7 +1,8 @@
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { buildHandoffPayload, PublishPayloadError } from "@/lib/handoff-payload";
 import {
   EXAMPLE,
   SCHEMA,
@@ -9,7 +10,11 @@ import {
   formatPaperFormat,
   publishPaper,
 } from "../mcp/src/publish";
-import { install, opencodeConfig } from "../mcp/src/install";
+import {
+  install,
+  mergeOpencodeConfig,
+  opencodeConfig,
+} from "../mcp/src/install";
 
 function fakeFetch(response: unknown, status = 201, ok = true) {
   const fn = vi.fn(async () => ({
@@ -83,6 +88,58 @@ describe("paper format", () => {
     expect(EXAMPLE).toEqual(
       expect.objectContaining({ arxivId: "2401.01234" }),
     );
+  });
+});
+
+describe("schema compatibility (tools package vs server validator)", () => {
+  it("accepts the worked EXAMPLE through the server validator", () => {
+    const built = buildHandoffPayload(EXAMPLE);
+    expect(built.arxivId).toBe("2401.01234");
+    expect(built.payload.provenance).toBe("byom");
+    expect(built.payload.format).toBe("pdf");
+    expect(built.payload.paraFigureMap).toEqual({ p1: ["f1"] });
+  });
+
+  it("requires the same top-level fields on both sides", () => {
+    expect(SCHEMA.required).toEqual([
+      "arxivId",
+      "title",
+      "authors",
+      "paragraphs",
+      "figures",
+    ]);
+    // Unknown top-level keys are rejected by both: additionalProperties:false
+    // in the JSON Schema and .strict() in the server Zod schema.
+    expect(() =>
+      buildHandoffPayload({ ...EXAMPLE, extra: true }),
+    ).toThrowError(PublishPayloadError);
+  });
+
+  it("documents the intentional imageUrl divergence", () => {
+    // The tools schema forbids imageUrl outright (additionalProperties:false);
+    // the server accepts the key only to return INVALID_FIGURE_SOURCE.
+    const figureProperties = (
+      SCHEMA.properties as Record<
+        string,
+        { items?: { properties?: Record<string, unknown> } }
+      >
+    ).figures.items?.properties;
+    expect(figureProperties).not.toHaveProperty("imageUrl");
+    expect(() =>
+      buildHandoffPayload({
+        ...EXAMPLE,
+        figures: [
+          {
+            id: "f1",
+            label: "Figure 1",
+            number: 1,
+            kind: "figure",
+            caption: "Figure 1: Training loss by epoch.",
+            imageUrl: "https://example.com/f1.png",
+          },
+        ],
+      }),
+    ).toThrowError(/imageUrl/);
   });
 });
 
@@ -162,6 +219,79 @@ describe("installer", () => {
         },
       });
       expect(logs.join("\n")).toContain("Paper Reader skill installed");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("merges into an existing opencode.json preserving other keys", () => {
+    const merged = mergeOpencodeConfig(
+      JSON.stringify({
+        theme: "dark",
+        mcp: { other: { type: "local", command: ["other"] } },
+      }),
+      "/tmp/paper-reader-mcp/dist/server.js",
+    );
+    expect(merged).toMatchObject({
+      theme: "dark",
+      mcp: {
+        other: { type: "local", command: ["other"] },
+        "paper-reader": {
+          type: "local",
+          environment: {
+            PAPER_READER_URL: "https://paper-reader-omega.vercel.app",
+          },
+        },
+      },
+    });
+    expect(mergeOpencodeConfig(null, "/tmp/server.js")).toMatchObject({
+      mcp: { "paper-reader": { type: "local" } },
+    });
+  });
+
+  it("rejects invalid opencode.json content", () => {
+    expect(() => mergeOpencodeConfig("not json", "/tmp/server.js")).toThrow(
+      /Invalid JSON/,
+    );
+    expect(() => mergeOpencodeConfig("[]", "/tmp/server.js")).toThrow(
+      /must contain a JSON object/,
+    );
+    expect(() =>
+      mergeOpencodeConfig(JSON.stringify({ mcp: 42 }), "/tmp/server.js"),
+    ).toThrow(/"mcp" must be a JSON object/);
+  });
+
+  it("writes the merged entry with --opencode-path and reports --check", () => {
+    const root = mkdtempSync(join(tmpdir(), "paper-reader-mcp-test-"));
+    const logs: string[] = [];
+    try {
+      const configPath = join(root, "opencode.json");
+      writeFileSync(
+        configPath,
+        JSON.stringify({ mcp: { keep: { type: "local" } } }),
+      );
+
+      const result = install({
+        args: ["install", "--opencode-path", configPath],
+        env: { PAPER_READER_SKILL_HOME: join(root, "skill") },
+        log: (message) => logs.push(message),
+      });
+
+      expect(existsSync(join(result.target, "SKILL.md"))).toBe(true);
+      const written = JSON.parse(readFileSync(configPath, "utf8")) as {
+        mcp?: Record<string, unknown>;
+      };
+      expect(written.mcp?.keep).toEqual({ type: "local" });
+      expect(written.mcp?.["paper-reader"]).toMatchObject({ type: "local" });
+      expect(logs.join("\n")).toContain("Merged Paper Reader MCP config");
+
+      const checkLogs: string[] = [];
+      install({
+        args: ["--check"],
+        env: { PAPER_READER_SKILL_HOME: join(root, "skill") },
+        log: (message) => checkLogs.push(message),
+      });
+      expect(checkLogs.join("\n")).toContain('"installed": true');
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

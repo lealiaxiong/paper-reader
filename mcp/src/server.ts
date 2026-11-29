@@ -10,14 +10,24 @@ import {
 } from "./publish.js";
 
 async function main(): Promise<void> {
-  const installArgs = new Set(process.argv.slice(2));
-  if (installArgs.has("install")) {
-    const { install } = await import("./install.js");
-    install({ args: process.argv.slice(2) });
+  const args = process.argv.slice(2);
+  const installMode =
+    args.includes("install") ||
+    args.includes("--check") ||
+    args.includes("--config") ||
+    args.includes("--opencode-path");
+  if (installMode) {
+    try {
+      const { install } = await import("./install.js");
+      install({ args });
+    } catch (err) {
+      console.error(err instanceof Error ? err.message : "Install failed");
+      process.exit(1);
+    }
     return;
   }
 
-  const server = new McpServer({ name: "paper-reader-mcp", version: "0.1.0" });
+  const server = new McpServer({ name: "paper-reader-mcp", version: "0.2.1" });
 
   server.registerTool(
     "paper_format",

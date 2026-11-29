@@ -5,7 +5,13 @@
  * the npm package ships the skill beside the build, so no repository
  * checkout or local build is required.
  */
-import { chmodSync, cpSync, existsSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  cpSync,
+  existsSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -40,6 +46,43 @@ export function opencodeConfig(serverPath: string) {
   };
 }
 
+export function mergeOpencodeConfig(
+  existingText: string | null,
+  serverPath: string,
+) {
+  let config: Record<string, unknown> = {};
+  if (existingText) {
+    try {
+      const parsed: unknown = JSON.parse(existingText);
+      if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+        throw new Error("opencode.json must contain a JSON object");
+      }
+      config = parsed as Record<string, unknown>;
+    } catch (err) {
+      if (err instanceof Error && err.message.startsWith("opencode.json")) {
+        throw err;
+      }
+      throw new Error(
+        `Invalid JSON in opencode.json: ${err instanceof Error ? err.message : String(err)}`,
+      );
+    }
+  }
+
+  const existingMcp = config.mcp ?? {};
+  if (
+    typeof existingMcp !== "object" ||
+    existingMcp === null ||
+    Array.isArray(existingMcp)
+  ) {
+    throw new Error('"mcp" must be a JSON object in opencode.json');
+  }
+  const entry = opencodeConfig(serverPath).mcp["paper-reader"];
+  return {
+    ...config,
+    mcp: { ...(existingMcp as Record<string, unknown>), "paper-reader": entry },
+  };
+}
+
 export function install(options: {
   args?: string[];
   env?: Partial<NodeJS.ProcessEnv>;
@@ -55,7 +98,8 @@ export function install(options: {
     ? resolve(env.PAPER_READER_SKILL_HOME)
     : join(homedir(), ".opencode", "skills", "paper-reader");
   const log = options.log ?? ((message: string) => console.log(message));
-  const args = new Set(options.args ?? process.argv.slice(2));
+  const argv = options.args ?? process.argv.slice(2);
+  const args = new Set(argv);
   const config = opencodeConfig(join(here, "server.js"));
 
   if (args.has("--check")) {
@@ -74,6 +118,19 @@ export function install(options: {
 
   cpSync(skillSource, target, { recursive: true });
   chmodSync(join(target, "scripts", "crop-figures.mjs"), 0o755);
+
+  if (args.has("--opencode-path")) {
+    const index = argv.indexOf("--opencode-path");
+    const path = argv[index + 1];
+    if (!path) throw new Error("--opencode-path requires a file path");
+    const resolved = resolve(path);
+    const existing = existsSync(resolved)
+      ? readFileSync(resolved, "utf8")
+      : null;
+    const merged = mergeOpencodeConfig(existing, join(here, "server.js"));
+    writeFileSync(resolved, `${JSON.stringify(merged, null, 2)}\n`);
+    log(`Merged Paper Reader MCP config into ${resolved}`);
+  }
 
   if (args.has("--config")) {
     const path = join(
@@ -97,8 +154,4 @@ export function install(options: {
     log("export PAPER_READER_TOKEN='your-publisher-token'");
   }
   return { target, config };
-}
-
-if (process.argv[2] === "install") {
-  install({ args: process.argv.slice(2), env: process.env });
 }

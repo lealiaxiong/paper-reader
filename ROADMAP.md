@@ -286,13 +286,24 @@ server; handoff links leaking or expiring mid-read.
 
 ### M3 — OpenCode skill plus local MCP
 
-**Status:** `paper-reader-mcp` stdio service with `paper_format` and
-`publish_paper`, the OpenCode skill, and rasterization helper are shipped.
-`publish_explanations` remains a documented placeholder until the server
-overlay endpoint exists; `pdfPage`/`bbox` figures now render their crops from
-the streamed PDF (full-page fallback when the box is missing or invalid).
-The skill and MCP currently live in this repository; moving them into a
-standalone tools repository and npm package is the remaining M3 packaging step.
+**Status: Shipped.** `paper-reader-mcp` is published on npm (currently 0.2.1)
+with `paper_format` and `publish_paper`, the OpenCode skill, and the
+rasterization helper. `npx -y paper-reader-mcp install` copies the skill and
+prints the MCP block with no repository clone; `--opencode-path` merges the
+entry into an existing `opencode.json` (validating it, preserving other keys)
+and `install --check` reports the skill install. `pdfPage`/`bbox` figures
+render their crops from the streamed PDF (full-page fallback). The
+schema-compatibility test (`test/mcp.test.ts`) round-trips the tools
+`EXAMPLE` through the server validator and pins the top-level contract.
+`publish_explanations` remains a documented placeholder until the M4 server
+overlay endpoint exists. Distribution stays in this repository (`mcp/` +
+bundled skill) rather than a dedicated tools repository — the standalone-repo
+move is deferred until Claude/ChatGPT adapters need separate packaging.
+Verified 2026-11-28: clean `npm install` in an empty directory for both 0.2.0
+and 0.2.1; `install`, `install --check` (including bare `--check` and
+`--opencode-path` merge), and an MCP stdio session (`initialize` →
+`tools/list` → `paper_format`, server version 0.2.1) all succeed; the 0.2.0
+published tarball integrity matches a local `npm pack` of this repository.
 
 **Goal:** A developer can point OpenCode at a PDF-only arXiv paper and get a
 working reader URL, with no account.
@@ -664,10 +675,11 @@ attribution.
    exchange them for a cookie.
 6. **Rasterization dependency.** Whether to require poppler for non-PDF providers
    or ship a JS-only fallback.
-7. **Distribution — decided in principle:** use a standalone tools repository
-   and npm package for the OpenCode skill and MCP server. Paper Reader remains
-   the hosted API. Defer skill-marketplace/installer integrations until the npm
-   distribution stabilizes.
+7. **Distribution — npm package shipped; dedicated tools repository deferred:**
+   `paper-reader-mcp` is published to npm (independent SemVer) and the skill
+   installs with one command from this repository. Paper Reader remains the
+   hosted API. Revisit a separate tools repository when Claude/ChatGPT
+   adapters need independent packaging or release cadence.
 
 ## 14. Success metrics
 
@@ -683,9 +695,12 @@ attribution.
 
 - **M2:** publish after malicious-payload, sanitization regression, no-`paper:*`-write,
   and handoff expiry tests.
-- **M3:** publish after a clean-machine end-to-end run (install the standalone
-  tools, add the skill, extract a PDF-only arXiv paper, open the URL) without
-  cloning or building Paper Reader.
+- **M3:** publish after a clean-machine end-to-end run (install the npm tools,
+  add the skill, extract a PDF-only arXiv paper, open the URL) without
+  cloning or building Paper Reader. Closeout verification recorded in M3
+  covers clean npm install, installer (`--check`, `--opencode-path` merge),
+  MCP stdio tools, and the schema-compatibility test; a live PDF-only
+  extraction still needs a publisher-token run.
 - **M4:** publish after a run with OpenRouter fully disabled.
 - **M6:** publish after auth isolation tests and an anonymous regression suite.
 - **M7:** publish after private upload access tests and delete/cleanup

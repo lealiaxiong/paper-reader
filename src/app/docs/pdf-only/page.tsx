@@ -123,6 +123,16 @@ export default function PdfOnlyDocsPage() {
           </p>
           <Pre>{`npx -y paper-reader-mcp install`}</Pre>
           <p>
+            To merge the MCP entry into an existing <Code>opencode.json</Code>{" "}
+            instead of copying it by hand, run:
+          </p>
+          <Pre>{`npx -y paper-reader-mcp install --opencode-path ./opencode.json`}</Pre>
+          <p>
+            The installer validates the existing file and preserves its other
+            keys. Without <Code>--opencode-path</Code>, it only prints the
+            block for you to add.
+          </p>
+          <p>
             Before its next publish, ask your agent where to save the JSON
             payload it emits (for example,{" "}
             <Code>
@@ -188,7 +198,7 @@ export default function PdfOnlyDocsPage() {
               <span key="mcp">
                 MCP does not load: verify the package is installed and restart
                 OpenCode. Run{" "}
-                <Code>npx -y paper-reader-mcp --check</Code> or check the logs
+                <Code>npx -y paper-reader-mcp install --check</Code> or check the logs
                 from the MCP command to see startup errors.
               </span>,
               <span key="token">
