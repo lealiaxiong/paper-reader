@@ -475,6 +475,17 @@ packaging; sync jank; mobile performance.
 
 ### M6 — Accounts and reading history (decoupled)
 
+**Status: Implemented (pending Supabase provisioning).** Supabase Auth +
+Postgres + Storage is the chosen provider (free tier: 50k MAU, 500 MB DB,
+1 GB storage; projects pause after 1 week idle). Everything is env-gated:
+without `NEXT_PUBLIC_SUPABASE_URL`/`NEXT_PUBLIC_SUPABASE_ANON_KEY` the app
+is anonymous-only and reading is unchanged. Schema + RLS migrations live in
+`supabase/migrations/`, auto-record history is wired into `/api/fetch` and
+`/api/handoff`, account/history/token routes and pages are shipped, and
+per-user tokens are accepted alongside `PUBLISH_TOKENS` in
+`authenticatePublisherWithAccounts`. A live flow (create project, apply
+migrations, sign in, publish with a user token) still needs to happen.
+
 **Goal:** Add identity for history, private uploads, and retention — never as a
 gate on public reading. This is the first durable user identity layer:
 anonymous BYOM remains available, but durable publishing and private work

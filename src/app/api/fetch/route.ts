@@ -5,6 +5,8 @@ import { clientIp, fetchLimiter } from "@/lib/ratelimit";
 import { loadSourcePaper } from "@/lib/source-loader";
 import { parseSourceId, type SourceRef } from "@/lib/sources";
 import { recordError, recordPaperLoad } from "@/lib/stats";
+import { getCurrentUser } from "@/lib/supabase";
+import { recordHistory } from "@/lib/history";
 import type { ReaderPayload } from "@/lib/types";
 
 // Allow up to 60s for OpenRouter explanation batches (Vercel Hobby caps at
@@ -76,12 +78,33 @@ export async function POST(req: NextRequest) {
   const cached = await getCached(ref);
   if (cached) {
     await recordPaperLoad(ref, true);
+    // Best-effort history for signed-in readers; never blocks the read.
+    const user = await getCurrentUser();
+    if (user) {
+      await recordHistory(user.id, {
+        source: ref.source,
+        paperId: ref.id,
+        title: cached.title,
+        format: cached.format ?? "html",
+        provenance: cached.provenance ?? "deterministic",
+      });
+    }
     return NextResponse.json({ data: cached, cached: true });
   }
 
   try {
     const data = await loadPaper(ref);
     await recordPaperLoad(ref, false);
+    const user = await getCurrentUser();
+    if (user) {
+      await recordHistory(user.id, {
+        source: ref.source,
+        paperId: ref.id,
+        title: data.title,
+        format: data.format ?? "html",
+        provenance: data.provenance ?? "deterministic",
+      });
+    }
     return NextResponse.json({ data, cached: false });
   } catch (err) {
     await recordError();

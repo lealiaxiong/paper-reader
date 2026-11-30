@@ -19,7 +19,7 @@ import {
 import { apiError } from "@/lib/http";
 import { probePaperHtml } from "@/lib/paper";
 import {
-  authenticatePublisher,
+  authenticatePublisherWithAccounts,
   isPublishConfigured,
 } from "@/lib/publish-auth";
 import { clientIp, publishLimiter } from "@/lib/ratelimit";
@@ -38,7 +38,7 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const auth = authenticatePublisher(req);
+  const auth = await authenticatePublisherWithAccounts(req);
   if (!auth) {
     return apiError(401, "UNAUTHORIZED", "A valid publisher token is required.");
   }

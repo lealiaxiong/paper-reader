@@ -13,7 +13,7 @@ import {
 } from "@/lib/handoff";
 import { apiError } from "@/lib/http";
 import {
-  authenticatePublisher,
+  authenticatePublisherWithAccounts,
   isAdminRequest,
   isPublishConfigured,
 } from "@/lib/publish-auth";
@@ -37,7 +37,7 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const auth = authenticatePublisher(req);
+  const auth = await authenticatePublisherWithAccounts(req);
   const admin = isAdminRequest(req);
   if (!auth && !admin) {
     await recordExplanationPublish(false);

@@ -30,7 +30,13 @@ export function publisherIdFor(token: string): string {
 
 /** Fail closed when no publisher tokens are configured. */
 export function isPublishConfigured(): boolean {
-  return configuredTokens().length > 0;
+  if (configuredTokens().length > 0) return true;
+  // Account-issued tokens (M6) also configure publishing once Supabase is up.
+  return Boolean(
+    process.env.NEXT_PUBLIC_SUPABASE_URL &&
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY &&
+      process.env.SUPABASE_SERVICE_ROLE_KEY,
+  );
 }
 
 export function bearerToken(req: NextRequest): string | null {
@@ -49,6 +55,30 @@ export function authenticatePublisher(req: NextRequest): PublisherAuth | null {
     }
   }
   return null;
+}
+
+/**
+ * Like authenticatePublisher, but also honors account-issued API tokens.
+ * Returns the same shape so rate-limit/ownership logic is shared; the
+ * publisherId is the user's identity. Falls back to the synchronous
+ * operator-token check first (the common path) and only hits the database
+ * when that misses AND auth is configured.
+ */
+export async function authenticatePublisherWithAccounts(
+  req: NextRequest,
+): Promise<PublisherAuth | null> {
+  const direct = authenticatePublisher(req);
+  if (direct) return direct;
+  const token = bearerToken(req);
+  if (!token || !token.startsWith("pr_")) return null;
+  try {
+    const { verifyApiToken } = await import("./api-tokens");
+    const verified = await verifyApiToken(token);
+    if (!verified) return null;
+    return { token, publisherId: `user:${verified.userId}` };
+  } catch {
+    return null;
+  }
 }
 
 /** Admin token for takedowns. Never a publisher identity. */

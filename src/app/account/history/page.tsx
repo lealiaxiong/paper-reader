@@ -1,0 +1,99 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+
+type Entry = {
+  id: string;
+  source: string;
+  paper_id: string;
+  title: string;
+  format: string | null;
+  provenance: string | null;
+  opened_at: string;
+};
+
+export default function HistoryPage() {
+  const [entries, setEntries] = useState<Entry[]>([]);
+  const [loaded, setLoaded] = useState(false);
+
+  async function load() {
+    const res = await fetch("/api/history", { headers: { Accept: "application/json" } });
+    if (res.ok) {
+      const body = (await res.json()) as { entries?: Entry[] };
+      setEntries(body.entries ?? []);
+    }
+    setLoaded(true);
+  }
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void load();
+  }, []);
+
+  async function removeEntry(id: string) {
+    await fetch("/api/history", {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id }),
+    });
+    load();
+  }
+
+  async function clearAll() {
+    if (!window.confirm("Clear all reading history?")) return;
+    await fetch("/api/history", {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ clearAll: true }),
+    });
+    load();
+  }
+
+  return (
+    <main className="mx-auto w-full max-w-[760px] px-4 pb-16 pt-10 sm:px-6">
+      <Link href="/account" className="text-xs text-subtle hover:text-foreground">← Account</Link>
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+        <h1 className="font-reading text-3xl font-semibold">Reading history</h1>
+        <div className="flex gap-2">
+          <a href="/api/history?format=csv" className="rounded-lg border border-border px-3 py-2 text-sm">
+            Export CSV
+          </a>
+          <button type="button" onClick={clearAll} className="rounded-lg border border-red-300 px-3 py-2 text-sm text-red-700">
+            Clear all
+          </button>
+        </div>
+      </div>
+
+      {!loaded ? (
+        <p className="mt-8 text-sm text-muted">Loading…</p>
+      ) : entries.length === 0 ? (
+        <p className="mt-8 text-sm text-muted">No history yet. Papers you read while signed in appear here.</p>
+      ) : (
+        <ul className="mt-6 divide-y divide-border rounded-xl border border-border bg-surface">
+          {entries.map((e) => (
+            <li key={e.id} className="flex items-center gap-3 px-4 py-3">
+              <div className="min-w-0 flex-1">
+                <Link
+                  href={`/read/${e.source}/${e.paper_id}`}
+                  className="block truncate font-reading text-[15px] font-medium text-foreground hover:text-accent"
+                >
+                  {e.title || e.paper_id}
+                </Link>
+                <p className="text-xs text-subtle">
+                  {e.source}:{e.paper_id}
+                  {e.provenance ? ` · ${e.provenance}` : ""}
+                  {e.format ? ` · ${e.format}` : ""} ·{" "}
+                  {new Date(e.opened_at).toLocaleString()}
+                </p>
+              </div>
+              <button type="button" onClick={() => removeEntry(e.id)} className="shrink-0 text-xs text-accent underline">
+                Remove
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </main>
+  );
+}

@@ -3,6 +3,8 @@ import { HandoffStorageError, deleteHandoff, getHandoff, SLUG_PATTERN } from "@/
 import { apiError } from "@/lib/http";
 import { authenticatePublisher, isAdminRequest } from "@/lib/publish-auth";
 import { recordHandoffExpired, recordHandoffHit } from "@/lib/stats";
+import { getCurrentUser } from "@/lib/supabase";
+import { recordHistory } from "@/lib/history";
 
 
 type RouteContext = {
@@ -58,6 +60,17 @@ export async function GET(
   }
 
   await recordHandoffHit();
+  // Best-effort history for signed-in readers; never blocks the read.
+  const user = await getCurrentUser();
+  if (user) {
+    await recordHistory(user.id, {
+      source: "arxiv",
+      paperId: record.arxivId,
+      title: record.payload.title,
+      format: "pdf",
+      provenance: "byom",
+    });
+  }
   return NextResponse.json(
     {
       data: record.payload,
