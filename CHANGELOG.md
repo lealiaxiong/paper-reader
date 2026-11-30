@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 While the project is in `0.x`, breaking user-facing changes may ship in a minor
 release.
 
+## [0.5.0] - 2026-11-29
+
+### Added
+
+- In-app PDF pane (closed by default): a "Show PDF" toggle docks the original
+  PDF as a third column beside the text and figure rail on wide screens
+  (full-screen sheet below), with reader→PDF follow sync at page granularity,
+  a detachable **Follow** toggle, prev/next paging, and an "Open original PDF"
+  action. Page mapping is derived deterministically from paragraph text —
+  never from model-supplied page numbers — reusing the streamed `/api/pdf`
+  proxy and shared PDF.js loading.
+- Full-screen PDF lightbox: click a pane page to expand it, with a Zoom/Fit
+  toggle (scrollable true-size view) for small portrait print.
+
+### Changed
+
+- Overlays credit the notes as “In short” figure summaries provided by the
+  writing model (named in the top pill when the agent supplies it); the
+  duplicate rail caption is removed on gloss papers. The header button is
+  now "New paper"; BYOM gloss updates no longer relabel the paper's model.
+
 ## [0.4.0] - 2026-11-29
 
 ### Added
@@ -132,6 +153,7 @@ updated, tests pass, and the production deployment is verified. Each release
 gets an annotated git tag (`vX.Y.Z`) and a GitHub Release with concise release
 notes; the changelog remains the complete record.
 
+[0.5.0]: https://github.com/lealiaxiong/paper-reader/releases/tag/v0.5.0
 [0.4.0]: https://github.com/lealiaxiong/paper-reader/releases/tag/v0.4.0
 [0.3.1]: https://github.com/lealiaxiong/paper-reader/releases/tag/v0.3.1
 [0.3.0]: https://github.com/lealiaxiong/paper-reader/releases/tag/v0.3.0

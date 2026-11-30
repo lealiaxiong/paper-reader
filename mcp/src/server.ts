@@ -28,7 +28,7 @@ async function main(): Promise<void> {
     return;
   }
 
-  const server = new McpServer({ name: "paper-reader-mcp", version: "0.3.0" });
+  const server = new McpServer({ name: "paper-reader-mcp", version: "0.3.1" });
 
   server.registerTool(
     "paper_format",
