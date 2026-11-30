@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 While the project is in `0.x`, breaking user-facing changes may ship in a minor
 release.
 
+## [0.6.0] - 2026-11-30
+
+### Added
+
+- Accounts (Supabase Auth + Postgres, env-gated): magic-link sign-in at
+  `/account`, auto-recorded reading history (`/account/history`, CSV export),
+  per-user revocable publishing tokens accepted alongside `PUBLISH_TOKENS`,
+  and account deletion with data export. Anonymous reading is unchanged
+  without Supabase env vars.
+
 ## [0.5.0] - 2026-11-29
 
 ### Added
@@ -153,6 +163,7 @@ updated, tests pass, and the production deployment is verified. Each release
 gets an annotated git tag (`vX.Y.Z`) and a GitHub Release with concise release
 notes; the changelog remains the complete record.
 
+[0.6.0]: https://github.com/lealiaxiong/paper-reader/releases/tag/v0.6.0
 [0.5.0]: https://github.com/lealiaxiong/paper-reader/releases/tag/v0.5.0
 [0.4.0]: https://github.com/lealiaxiong/paper-reader/releases/tag/v0.4.0
 [0.3.1]: https://github.com/lealiaxiong/paper-reader/releases/tag/v0.3.1
