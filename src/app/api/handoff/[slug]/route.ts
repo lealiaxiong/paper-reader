@@ -69,6 +69,7 @@ export async function GET(
       title: record.payload.title,
       format: "pdf",
       provenance: "byom",
+      handoffSlug: slug,
     });
   }
   return NextResponse.json(

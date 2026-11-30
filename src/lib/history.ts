@@ -12,6 +12,7 @@ export interface HistoryInput {
   title: string;
   format?: string | null;
   provenance?: string | null;
+  handoffSlug?: string | null;
 }
 
 /** Auto-record a read (upsert on (user, source, paper)). */
@@ -30,6 +31,7 @@ export async function recordHistory(
         title: input.title,
         format: input.format ?? null,
         provenance: input.provenance ?? null,
+        handoff_slug: input.handoffSlug ?? null,
         opened_at: new Date().toISOString(),
       },
       { onConflict: "user_id,source,paper_id" },
@@ -44,12 +46,47 @@ export async function listHistory(userId: string, limit = 100) {
   if (!supabase) return { error: "unavailable" as const };
   const { data, error } = await supabase
     .from("history")
-    .select("id, source, paper_id, title, format, provenance, opened_at")
+    .select("id, source, paper_id, title, format, provenance, handoff_slug, opened_at")
     .eq("user_id", userId)
     .order("opened_at", { ascending: false })
     .limit(limit);
   if (error) return { error: "query" as const };
-  return { data };
+  const rows = (data ?? []) as {
+    id: string;
+    source: string;
+    paper_id: string;
+    title: string;
+    format: string | null;
+    provenance: string | null;
+    handoff_slug: string | null;
+    opened_at: string;
+  }[];
+  // Durable library links take precedence over ephemeral handoffs, so
+  // history deep-links stay valid after the handoff TTL expires.
+  const arxivIds = [
+    ...new Set(
+      rows
+        .map((r) => (r.provenance === "byom" ? r.paper_id : null))
+        .filter(Boolean) as string[],
+    ),
+  ];
+  const libById = new Map<string, string>();
+  if (arxivIds.length > 0) {
+    const { data: libRows } = await supabase
+      .from("byom_entries")
+      .select("slug, arxiv_id")
+      .eq("owner_id", userId)
+      .in("arxiv_id", arxivIds);
+    for (const row of (libRows ?? []) as { slug: string; arxiv_id: string }[]) {
+      libById.set(row.arxiv_id, row.slug);
+    }
+  }
+  return {
+    data: rows.map((r) => ({
+      ...r,
+      librarySlug: libById.get(r.paper_id) ?? null,
+    })),
+  };
 }
 
 export async function deleteHistoryEntry(

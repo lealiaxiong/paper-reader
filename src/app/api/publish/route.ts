@@ -187,12 +187,33 @@ export async function POST(req: NextRequest) {
   }
 
   await recordByomPublish(true);
+  // M7a: account-issued publishers also keep a durable, owner-scoped copy.
+  // The ephemeral handoff above stays the anonymous/share path; the library
+  // entry is what survives expiry. Failures here never block the handoff.
+  let libraryUrl: string | null = null;
+  if (auth.publisherId.startsWith("user:")) {
+    try {
+      const { upsertByomEntry } = await import("@/lib/byom-library");
+      const entry = await upsertByomEntry({
+        ownerId: auth.publisherId.slice("user:".length),
+        arxivId: built.arxivId,
+        payload: built.payload,
+        client: built.client,
+      });
+      if (entry) {
+        libraryUrl = `${sourcePath({ source: "arxiv", id: built.arxivId })}?d=${entry.slug}`;
+      }
+    } catch (err) {
+      console.warn("Durable library write failed (handoff still returned):", err);
+    }
+  }
   return NextResponse.json(
     {
       slug: result.record.slug,
       url: `${sourcePath({ source: "arxiv", id: built.arxivId })}?h=${result.record.slug}`,
       expiresAt: new Date(result.record.expiresAt).toISOString(),
       deduped: result.deduped,
+      ...(libraryUrl ? { libraryUrl } : {}),
     },
     { status: result.deduped ? 200 : 201 },
   );

@@ -23,6 +23,8 @@ Status: implemented for publish/handoff/explanations. Companion to `docs/bring-y
 | --- | --- | --- |
 | `POST` | `/api/publish` | Validate a payload, create a handoff, return its URL. |
 | `GET` | `/api/handoff/<slug>` | Return the sanitized `ReaderPayload` + metadata. |
+| `GET` | `/api/library/<slug>` | Return a durable library snapshot (`?d=`), no TTL. |
+| `POST` | `/api/library/<slug>/fork` | Fork a snapshot into the caller's own library. |
 | `POST` | `/api/explanations` | Attach glosses to a handoff, or create an overlay. |
 | `GET` | `/api/gloss/<slug>` | Return an overlay's glosses. |
 | `DELETE` | `/api/handoff/<slug>` | Takedown (publisher or admin token only). |
@@ -41,7 +43,7 @@ publisherId = sha256(token)
 - Required on `POST /api/publish`, `POST /api/explanations`, and `DELETE /api/handoff/<slug>`. The delete also accepts an admin token.
 - Compared in constant time; rate-limited per token + IP.
 - A handoff records its `publisherId`. Mutations must come from the same publisher (or admin), so a shared token set still gives per-publisher isolation.
-- `GET /api/handoff/<slug>`, page renders, and PDF streaming are **capability-only**: the unguessable slug is the secret.
+- `GET /api/handoff/<slug>`, page renders, and PDF streaming are **capability-only**: the unguessable slug is the secret. Durable library links (`?d=`) share this model — capability-readable but not expiring; only the owning user can delete the entry, and deletion immediately retires every link for it. Forks keep their own independent copies.
 - Clients send one of these tokens as `PAPER_READER_TOKEN`; the server compares it against `PUBLISH_TOKENS`.
 - Future: mint per-user tokens after an identity check, then bind handoffs to accounts.
 
@@ -131,8 +133,29 @@ interface PublishResponse {
   url: string;          // /read/arxiv/<id>?h=<slug>
   expiresAt: string;    // ISO 8601
   deduped: boolean;
+  libraryUrl?: string;  // only with account-issued tokens: /read/arxiv/<id>?d=<slug> (durable, no expiry)
 }
 ```
+
+## Durable library (`byom_entries`, owner-scoped, no TTL)
+
+When `POST /api/publish` is authenticated with an account-issued token
+(`publisherId` starts with `user:`), the same sanitized payload is *also*
+stored in the publisher's durable library and the response includes a
+`libraryUrl` (`?d=<slug>`). That entry lives until the owner deletes it
+(cascade on account delete) and is re-published in place (same slug,
+refreshed payload) on later publishes of the same paper by the same user.
+Anonymous handoffs never touch this table.
+
+`GET /api/library/<slug>` is capability-only (unguessable slug, `no-store`),
+mirrors the handoff response plus `durable: true`, and records signed-in
+history like the handoff reader. `DELETE /api/library/<slug>` (owner session
+only) purges the entry — every shared link for it stops immediately — and
+`POST /api/library/<slug>/fork` (signed-in caller) copies it into the
+caller's own library with attribution retained. Forks are independent:
+later deletion of the original never affects them. The reader also collapses
+the provenance pill on shared links to "Parsed by AI (<model>)" with an
+owner-deletion warning, since a recipient has no claim of authorship.
 
 ## Figure rendering (no asset store)
 

@@ -522,7 +522,20 @@ reading; deletion removes data and storage.
 **Risks:** Accidentally turning reading into an account wall; RLS mistakes;
 auth UX and email deliverability.
 
-### M7 — Private uploads for BYOM
+### M7a — Durable BYOM library (arXiv-only)
+
+**Status: Implemented.** Signed-in publishers keep PDF-only arXiv papers in
+an owner-scoped `byom_entries` table (no TTL) addressed by an unlisted
+`?d=<slug>` durable key; `POST /api/publish` with an account-issued token
+writes the entry alongside the ephemeral handoff. Any holder of the link
+can read the snapshot; a signed-in recipient can fork it into their own
+library with the parsing model credited. Owner delete purges the entry so
+shared links stop immediately; forks are independent copies. Private
+uploads stay deferred — this milestone covers the public PDF path only.
+
+**Goal:** PDF-only arXiv papers stop disappearing for logged-in readers.
+
+### M7 — Private uploads for BYOM (deferred)
 
 **Goal:** A signed-in user can read a PDF they have access to, via their own
 agent, without the server parsing it.

@@ -128,6 +128,9 @@ export default function AccountPage() {
               <Link href="/account/history" className="rounded-lg border border-border px-3 py-2 text-sm">
                 Reading history
               </Link>
+              <Link href="/account/library" className="rounded-lg border border-border px-3 py-2 text-sm">
+                Your library
+              </Link>
               <button type="button" onClick={signOut} className="rounded-lg border border-border px-3 py-2 text-sm">
                 Sign out
               </button>

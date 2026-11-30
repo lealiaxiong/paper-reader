@@ -150,6 +150,7 @@ export interface PublishResult {
   url: string;
   expiresAt: string;
   deduped: boolean;
+  libraryUrl?: string;
 }
 
 export interface PublishError {

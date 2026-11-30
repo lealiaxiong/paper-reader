@@ -86,7 +86,12 @@ server-side PDF parsing. `POST /api/publish` (bearer `PUBLISH_TOKENS`) sanitizes
 the payload, refuses when deterministic HTML/ar5iv exists, checks title/authors
 against the arXiv metadata API, and returns `/read/arxiv/<id>?h=<slug>`. Handoffs
 live in Redis (or the in-memory fallback in dev) for `HANDOFF_TTL_SECONDS` and
-never write `paper:*`. Figures may use `tableHtml` or `pdfPage`/`bbox`;
+never write `paper:*`. The handoff link is the **anonymous** path: no
+account needed, expires in about six hours, and is aimed at quick sharing.
+Publishing with an account-issued agent key also returns a `libraryUrl`
+(`/read/arxiv/<id>?d=<slug>`) — an **owner-scoped, no-expiry** copy in the
+publisher's durable library (M7a; see `docs/handoff-api.md`). Anonymous
+publishers never get a library link. Figures may use `tableHtml` or `pdfPage`/`bbox`;
 `imageUrl` is rejected in v1. `GET /api/handoff/<slug>` reads a handoff, and
 `DELETE` requires the owning publisher or `ADMIN_TOKEN`. Figure explanations
 work the same way: `POST /api/explanations` attaches glosses to a handoff in

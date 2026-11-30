@@ -28,7 +28,7 @@ async function main(): Promise<void> {
     return;
   }
 
-  const server = new McpServer({ name: "paper-reader-mcp", version: "0.3.1" });
+  const server = new McpServer({ name: "paper-reader-mcp", version: "0.3.2" });
 
   server.registerTool(
     "paper_format",
@@ -71,6 +71,10 @@ async function main(): Promise<void> {
         const result = await publishPaper(config, payload);
         const text = `${result.url} (expires ${result.expiresAt}${
           result.deduped ? "; deduped" : ""
+        }${
+          result.libraryUrl
+            ? `; saved to library: ${result.libraryUrl}`
+            : ""
         })`;
         return {
           content: [{ type: "text", text }],

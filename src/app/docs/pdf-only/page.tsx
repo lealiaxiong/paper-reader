@@ -87,6 +87,13 @@ export default function PdfOnlyDocsPage() {
             about six hours (the reader shows the exact expiry).
           </p>
           <p>
+            With an agent key from your account, the publish also returns a
+            durable library link —{" "}
+            <Code>/read/arxiv/&lt;your-id&gt;?d=&lt;code&gt;</Code> — saved to your
+            library with no expiry until you delete it. Share that one for
+            stable links; recipients can save their own copy from it.
+          </p>
+          <p>
             The link expires, so tell your agent where to save the JSON payload
             it sends and keep the paper or its arXiv PDF for longer. By
             default, the agent should ask or propose{" "}

@@ -27,6 +27,7 @@ type Props = {
   sourceId: string;
   handoffSlug?: string;
   glossSlug?: string;
+  librarySlug?: string;
 };
 
 function readApiError(json: unknown): {
@@ -55,7 +56,7 @@ function readApiError(json: unknown): {
   return { message: "Request failed", code: null, docUrl: null, arxivId: null };
 }
 
-export default function ReaderView({ source, sourceId, handoffSlug, glossSlug }: Props) {
+export default function ReaderView({ source, sourceId, handoffSlug, glossSlug, librarySlug }: Props) {
   const router = useRouter();
   const [url, setUrl] = useState("");
   const [loading, setLoading] = useState(true);
@@ -86,17 +87,23 @@ export default function ReaderView({ source, sourceId, handoffSlug, glossSlug }:
 
     (async () => {
       try {
-        const res = handoffSlug
-          ? await fetch(`/api/handoff/${encodeURIComponent(handoffSlug)}`, {
-              headers: { Accept: "application/json" },
-              signal: controller.signal,
-            })
-          : await fetch("/api/fetch", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ source, id: sourceId }),
-              signal: controller.signal,
-            });
+        const res =
+          handoffSlug
+            ? await fetch(`/api/handoff/${encodeURIComponent(handoffSlug)}`, {
+                headers: { Accept: "application/json" },
+                signal: controller.signal,
+              })
+            : librarySlug
+              ? await fetch(`/api/library/${encodeURIComponent(librarySlug)}`, {
+                  headers: { Accept: "application/json" },
+                  signal: controller.signal,
+                })
+              : await fetch("/api/fetch", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ source, id: sourceId }),
+                  signal: controller.signal,
+                });
 
         let json: unknown;
         try {
@@ -128,6 +135,14 @@ export default function ReaderView({ source, sourceId, handoffSlug, glossSlug }:
           };
         };
 
+        if (librarySlug) {
+          if (payload.arxivId !== sourceId) {
+            throw new Error("This reading link is for a different paper.");
+          }
+          if (!payload.data) throw new Error("This reading link has no content yet.");
+          setHandoffCreatedAt(payload.createdAt ?? null);
+          setHandoffClient(payload.client ?? null);
+        }
         if (handoffSlug) {
           if (payload.arxivId !== sourceId) {
             throw new Error("This reading link is for a different paper.");
@@ -215,7 +230,25 @@ export default function ReaderView({ source, sourceId, handoffSlug, glossSlug }:
     })();
 
     return () => controller.abort();
-  }, [source, sourceId, handoffSlug, glossSlug]);
+  }, [source, sourceId, handoffSlug, glossSlug, librarySlug]);
+
+  const forkLibrary = useCallback(async () => {
+    if (!librarySlug) return;
+    const res = await fetch(`/api/library/${encodeURIComponent(librarySlug)}`, {
+      method: "POST",
+    });
+    if (res.ok) {
+      const body = (await res.json()) as { url?: string };
+      if (body.url) router.push(body.url);
+    }
+  }, [librarySlug, router]);
+
+  const deleteLibrary = useCallback(async () => {
+    if (!librarySlug) return;
+    if (!window.confirm("Delete this paper from your library? Shared links to it will stop working.")) return;
+    const res = await fetch(`/api/library/${encodeURIComponent(librarySlug)}`, { method: "DELETE" });
+    if (res.ok) router.push("/");
+  }, [librarySlug, router]);
 
   const changeUrl = useCallback((value: string) => {
     setUrl(value);
@@ -370,6 +403,9 @@ export default function ReaderView({ source, sourceId, handoffSlug, glossSlug }:
         handoffCreatedAt={handoffCreatedAt}
         client={handoffClient}
         glossClient={glossClient}
+        library={Boolean(librarySlug)}
+        onForkLibrary={librarySlug ? forkLibrary : undefined}
+        onDeleteLibrary={librarySlug ? deleteLibrary : undefined}
         pdfOpen={pdfOpen}
         onTogglePdf={() => setPdfOpen((v) => !v)}
       />

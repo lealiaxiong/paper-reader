@@ -24,6 +24,9 @@ type Props = {
   handoffCreatedAt?: string | null;
   client?: { name?: string; model?: string; skillVersion?: string } | null;
   glossClient?: { name?: string; model?: string; skillVersion?: string } | null;
+  library?: boolean;
+  onForkLibrary?: () => void;
+  onDeleteLibrary?: () => void;
   pdfOpen?: boolean;
   onTogglePdf?: () => void;
 };
@@ -44,6 +47,9 @@ export default function ReaderToolbar({
   handoffCreatedAt,
   client,
   glossClient,
+  library,
+  onForkLibrary,
+  onDeleteLibrary,
   pdfOpen,
   onTogglePdf,
 }: Props) {
@@ -51,7 +57,7 @@ export default function ReaderToolbar({
   const triggerRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const paperRef = { source: data.source, id: data.sourceId };
-  const isByom = data.provenance === "byom";
+  const isByom = data.provenance === "byom" || library;
   const modelLabel = client?.model?.trim() || client?.name?.trim() || null;
   const glossModelLabel =
     glossClient?.model?.trim() || glossClient?.name?.trim() || null;
@@ -71,7 +77,7 @@ export default function ReaderToolbar({
     ? `${new Date(handoffCreatedAt).toISOString().replace("T", " ").slice(0, 16)} UTC`
     : null;
   const byomTitle = [
-    modelLabel ? `Produced by ${modelLabel}` : "Produced by your own model",
+    `Parsed by AI${modelLabel ? ` (${modelLabel})` : ""} — the owner may delete it; if deleted, this link stops working.`,
     createdLabel ? `Published ${createdLabel}` : null,
     expiryLabel ? `Expires ${expiryLabel}` : null,
   ]
@@ -135,7 +141,7 @@ export default function ReaderToolbar({
                 className="max-w-40 truncate rounded-full border border-accent/30 bg-accent/10 px-1.5 py-0.5 text-[9px] font-medium uppercase tracking-wide text-accent-strong"
                 title={byomTitle}
               >
-                {modelLabel || "Your model"}
+                {modelLabel ? `Parsed by ${modelLabel}` : "Parsed by AI"}
               </span>
             )}
             {hasByomGlosses && (
@@ -203,6 +209,37 @@ export default function ReaderToolbar({
         )}
 
         <AccountButton />
+
+        {library && (onForkLibrary || onDeleteLibrary) && (
+          <div className="flex items-center gap-2">
+            {onForkLibrary && (
+              <button
+                type="button"
+                onClick={onForkLibrary}
+                className="flex h-10 w-10 shrink-0 items-center justify-center gap-2 rounded-lg border border-border bg-surface-raised text-xs font-medium text-muted transition-colors hover:border-border-strong hover:text-foreground sm:w-auto sm:px-3"
+                aria-label="Add this paper to your library"
+                title="Add this paper to your library"
+              >
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                  <path d="M6 3h12v18l-6-4-6 4V3Z" />
+                </svg>
+                <span className="sr-only sm:not-sr-only">Save to library</span>
+              </button>
+            )}
+            {onDeleteLibrary && (
+              <button
+                type="button"
+                onClick={onDeleteLibrary}
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-border bg-surface-raised px-2 text-xs font-medium text-red-600 transition-colors hover:border-red-300"
+                aria-label="Delete from your library"
+                title="Delete from your library"
+              >
+                Delete
+              </button>
+            )}
+          </div>
+        )}
+
         <ThemeToggle />
       </div>
 

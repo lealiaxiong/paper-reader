@@ -10,8 +10,17 @@ type Entry = {
   title: string;
   format: string | null;
   provenance: string | null;
+  handoff_slug: string | null;
+  librarySlug: string | null;
   opened_at: string;
 };
+
+function paperHref(e: Entry): string {
+  const base = `/read/${e.source}/${e.paper_id}`;
+  if (e.librarySlug) return `${base}?d=${e.librarySlug}`;
+  if (e.handoff_slug) return `${base}?h=${e.handoff_slug}`;
+  return base;
+}
 
 export default function HistoryPage() {
   const [entries, setEntries] = useState<Entry[]>([]);
@@ -75,7 +84,7 @@ export default function HistoryPage() {
             <li key={e.id} className="flex items-center gap-3 px-4 py-3">
               <div className="min-w-0 flex-1">
                 <Link
-                  href={`/read/${e.source}/${e.paper_id}`}
+                  href={paperHref(e)}
                   className="block truncate font-reading text-[15px] font-medium text-foreground hover:text-accent"
                 >
                   {e.title || e.paper_id}

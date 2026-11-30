@@ -56,6 +56,10 @@ The script tries `pdftoppm`, then `mutool`, then `pdfimages`. It writes one PNG 
 - `410` means the link expired; re-send the saved payload file with `publish_paper`. Do not re-read the PDF unless the paper or saved payload is stale.
 - `422` means the metadata or figure source was wrong; inspect the expected values in `details` and fix the payload.
 - `409 HTML_AVAILABLE` means the deterministic reader is preferable.
+- With an account-issued agent key, the response also includes a durable
+  `libraryUrl` (`?d=`, no expiry) saved to the publisher's library — prefer
+  it for stable sharing/citation over the expiring `?h=` link. The tool
+  already surfaces it as `saved to library: …`; pass that URL to the user.
 
 ## Regenerating explanations
 
