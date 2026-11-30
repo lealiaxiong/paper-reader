@@ -76,7 +76,8 @@ export async function authenticatePublisherWithAccounts(
     const verified = await verifyApiToken(token);
     if (!verified) return null;
     return { token, publisherId: `user:${verified.userId}` };
-  } catch {
+  } catch (err) {
+    console.warn("[publish-auth] verifyApiToken threw:", err);
     return null;
   }
 }

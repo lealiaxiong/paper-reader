@@ -74,14 +74,25 @@ export async function verifyApiToken(
   plain: string,
 ): Promise<{ userId: string } | null> {
   const supabase = createServiceClient();
-  if (!supabase) return null;
+  if (!supabase) {
+    console.warn(
+      "[api-tokens] verify: service client unavailable (URL/anon/service env missing)",
+    );
+    return null;
+  }
   const { data } = await supabase
     .from("api_tokens")
     .select("id, user_id")
     .eq("token_hash", hashApiToken(plain))
     .is("revoked_at", null)
     .maybeSingle();
-  if (!data) return null;
+  if (!data) {
+    console.warn(
+      "[api-tokens] verify: no active row for token prefix",
+      plain.slice(0, 8),
+    );
+    return null;
+  }
   // Best-effort usage tracking; never blocks verification.
   void supabase
     .from("api_tokens")
