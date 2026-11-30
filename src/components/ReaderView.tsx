@@ -72,6 +72,8 @@ export default function ReaderView({ source, sourceId, handoffSlug, glossSlug, l
     skillVersion?: string;
   } | null>(null);
   const [glossExpiresAt, setGlossExpiresAt] = useState<string | null>(null);
+  const [libraryOwned, setLibraryOwned] = useState(false);
+  const [signedIn, setSignedIn] = useState<boolean | null>(null);
   const [pdfOpen, setPdfOpen] = useState(false);
   const [pdfFollow, setPdfFollow] = useState(true);
   const [handoffClient, setHandoffClient] = useState<{
@@ -84,6 +86,23 @@ export default function ReaderView({ source, sourceId, handoffSlug, glossSlug, l
   useEffect(() => {
     const controller = new AbortController();
     window.scrollTo(0, 0);
+    // Auth state gates the Save control only; reading never depends on it.
+    const configured = Boolean(
+      process.env.NEXT_PUBLIC_SUPABASE_URL &&
+        process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+    );
+    (async () => {
+      if (!configured) return;
+      try {
+        const res = await fetch("/api/account", {
+          headers: { Accept: "application/json" },
+        });
+        if (!controller.signal.aborted) setSignedIn(res.ok);
+      } catch {
+        // Offline: treat as logged out (Save prompts sign-in anyway).
+        if (!controller.signal.aborted) setSignedIn(false);
+      }
+    })();
 
     (async () => {
       try {
@@ -128,6 +147,7 @@ export default function ReaderView({ source, sourceId, handoffSlug, glossSlug, l
           arxivId?: string;
           expiresAt?: string;
           createdAt?: string;
+          owned?: boolean;
           client?: {
             name?: string;
             model?: string;
@@ -142,6 +162,7 @@ export default function ReaderView({ source, sourceId, handoffSlug, glossSlug, l
           if (!payload.data) throw new Error("This reading link has no content yet.");
           setHandoffCreatedAt(payload.createdAt ?? null);
           setHandoffClient(payload.client ?? null);
+          setLibraryOwned(payload.owned === true);
         }
         if (handoffSlug) {
           if (payload.arxivId !== sourceId) {
@@ -404,8 +425,10 @@ export default function ReaderView({ source, sourceId, handoffSlug, glossSlug, l
         client={handoffClient}
         glossClient={glossClient}
         library={Boolean(librarySlug)}
-        onForkLibrary={librarySlug ? forkLibrary : undefined}
-        onDeleteLibrary={librarySlug ? deleteLibrary : undefined}
+        libraryOwned={libraryOwned}
+        signedIn={signedIn}
+        onForkLibrary={librarySlug && !libraryOwned ? forkLibrary : undefined}
+        onDeleteLibrary={librarySlug && libraryOwned ? deleteLibrary : undefined}
         pdfOpen={pdfOpen}
         onTogglePdf={() => setPdfOpen((v) => !v)}
       />

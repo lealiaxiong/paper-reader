@@ -88,6 +88,7 @@ export default function HistoryPage() {
                   className="block truncate font-reading text-[15px] font-medium text-foreground hover:text-accent"
                 >
                   {e.title || e.paper_id}
+                  {e.librarySlug ? " ✓" : ""}
                 </Link>
                 <p className="text-xs text-subtle">
                   {e.source}:{e.paper_id}

@@ -25,6 +25,8 @@ type Props = {
   client?: { name?: string; model?: string; skillVersion?: string } | null;
   glossClient?: { name?: string; model?: string; skillVersion?: string } | null;
   library?: boolean;
+  libraryOwned?: boolean;
+  signedIn?: boolean | null;
   onForkLibrary?: () => void;
   onDeleteLibrary?: () => void;
   pdfOpen?: boolean;
@@ -48,6 +50,8 @@ export default function ReaderToolbar({
   client,
   glossClient,
   library,
+  libraryOwned,
+  signedIn,
   onForkLibrary,
   onDeleteLibrary,
   pdfOpen,
@@ -158,89 +162,122 @@ export default function ReaderToolbar({
           </p>
         </div>
 
-        <button
-          ref={triggerRef}
-          type="button"
-          onClick={() => setOpen((value) => !value)}
-          aria-expanded={open}
-          aria-controls="open-another-panel"
-          className="flex h-10 w-10 shrink-0 items-center justify-center gap-2 rounded-lg border border-border bg-surface-raised text-xs font-medium text-muted transition-colors hover:border-border-strong hover:text-foreground sm:w-auto sm:px-3"
-        >
-          <svg
-            width="14"
-            height="14"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            aria-hidden="true"
-          >
-            <path d="M12 5v14M5 12h14" />
-          </svg>
-          <span className="sr-only sm:not-sr-only">New paper</span>
-        </button>
-
-        {onTogglePdf && (
-          <button
-            type="button"
-            onClick={onTogglePdf}
-            aria-pressed={Boolean(pdfOpen)}
-            aria-label={pdfOpen ? "Close PDF side column" : "Open PDF side column"}
-            title={
-              pdfOpen
-                ? "Close PDF side column"
-                : "Open PDF in side column"
-            }
-            className={`flex h-10 w-10 shrink-0 items-center justify-center gap-2 rounded-lg border text-xs font-medium transition-colors sm:w-auto sm:px-3 ${
-              pdfOpen
-                ? "border-accent bg-accent text-white"
-                : "border-border bg-surface-raised text-muted hover:border-border-strong hover:text-foreground"
-            }`}
-          >
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-              <rect x="3" y="4" width="18" height="16" rx="2" />
-              <path d="M15 4v16" />
-            </svg>
-            <span className="sr-only sm:not-sr-only">
-              {pdfOpen ? "Hide PDF" : "Show PDF"}
-            </span>
-          </button>
-        )}
-
-        <AccountButton />
-
-        {library && (onForkLibrary || onDeleteLibrary) && (
-          <div className="flex items-center gap-2">
-            {onForkLibrary && (
+        {/* Paper actions for the currently open paper */}
+        {(onTogglePdf || library) && (
+          <div className="flex items-center gap-2 border-l border-border pl-3">
+            {onTogglePdf && (
               <button
                 type="button"
-                onClick={onForkLibrary}
-                className="flex h-10 w-10 shrink-0 items-center justify-center gap-2 rounded-lg border border-border bg-surface-raised text-xs font-medium text-muted transition-colors hover:border-border-strong hover:text-foreground sm:w-auto sm:px-3"
-                aria-label="Add this paper to your library"
-                title="Add this paper to your library"
+                onClick={onTogglePdf}
+                aria-pressed={Boolean(pdfOpen)}
+                aria-label={pdfOpen ? "Close PDF side column" : "Open PDF side column"}
+                title={
+                  pdfOpen
+                    ? "Close PDF side column"
+                    : "Open PDF in side column"
+                }
+                className={`flex h-10 w-10 shrink-0 items-center justify-center gap-2 rounded-lg border text-xs font-medium transition-colors sm:w-auto sm:px-3 ${
+                  pdfOpen
+                    ? "border-accent bg-accent text-white"
+                    : "border-border bg-surface-raised text-muted hover:border-border-strong hover:text-foreground"
+                }`}
               >
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-                  <path d="M6 3h12v18l-6-4-6 4V3Z" />
+                  <rect x="3" y="4" width="18" height="16" rx="2" />
+                  <path d="M15 4v16" />
                 </svg>
-                <span className="sr-only sm:not-sr-only">Save to library</span>
+                <span className="sr-only sm:not-sr-only">
+                  {pdfOpen ? "Hide PDF" : "Show PDF"}
+                </span>
               </button>
             )}
-            {onDeleteLibrary && (
-              <button
-                type="button"
-                onClick={onDeleteLibrary}
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-border bg-surface-raised px-2 text-xs font-medium text-red-600 transition-colors hover:border-red-300"
-                aria-label="Delete from your library"
-                title="Delete from your library"
-              >
-                Delete
-              </button>
+
+            {library && (
+              <>
+                {libraryOwned ? (
+                  <span
+                    className="flex h-10 w-10 shrink-0 items-center justify-center gap-2 rounded-lg border border-accent/30 bg-accent/10 text-xs font-medium text-accent-strong sm:w-auto sm:px-3"
+                    title="This paper is saved in your library"
+                    aria-label="Saved in your library"
+                  >
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M20 6L9 17l-5-5" />
+                    </svg>
+                    <span className="sr-only sm:not-sr-only">Saved</span>
+                  </span>
+                ) : signedIn ? (
+                  onForkLibrary && (
+                    <button
+                      type="button"
+                      onClick={onForkLibrary}
+                      className="flex h-10 w-10 shrink-0 items-center justify-center gap-2 rounded-lg border border-border bg-surface-raised text-xs font-medium text-muted transition-colors hover:border-border-strong hover:text-foreground sm:w-auto sm:px-3"
+                      aria-label="Add this paper to your library"
+                      title="Add this paper to your library"
+                    >
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                        <path d="M6 3h12v18l-6-4-6 4V3Z" />
+                      </svg>
+                      <span className="sr-only sm:not-sr-only">Save to library</span>
+                    </button>
+                  )
+                ) : signedIn === null ? null : (
+                  // Logging the flow: do not offer Save to anonymous users; it
+                  // would only 401. Point them at sign-in instead.
+                  <a
+                    href="/account"
+                    className="flex h-10 w-10 shrink-0 items-center justify-center gap-2 rounded-lg border border-border bg-surface-raised text-xs font-medium text-muted transition-colors hover:border-border-strong hover:text-foreground sm:w-auto sm:px-3"
+                    aria-label="Sign in to save this paper"
+                    title="Sign in to save this paper to your library"
+                  >
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                      <path d="M6 3h12v18l-6-4-6 4V3Z" />
+                    </svg>
+                    <span className="sr-only sm:not-sr-only">Sign in to save</span>
+                  </a>
+                )}
+                {libraryOwned && onDeleteLibrary && (
+                  <button
+                    type="button"
+                    onClick={onDeleteLibrary}
+                    className="flex h-10 shrink-0 items-center justify-center rounded-lg border border-border bg-surface-raised px-3 text-xs font-medium text-red-600 transition-colors hover:border-red-300"
+                    aria-label="Delete from your library"
+                    title="Delete from your library"
+                  >
+                    Delete
+                  </button>
+                )}
+              </>
             )}
           </div>
         )}
 
-        <ThemeToggle />
+        {/* App chrome: navigation, account, appearance */}
+        <div className="flex items-center gap-2 border-l border-border pl-3">
+          <button
+            ref={triggerRef}
+            type="button"
+            onClick={() => setOpen((value) => !value)}
+            aria-expanded={open}
+            aria-controls="open-another-panel"
+            className="flex h-10 w-10 shrink-0 items-center justify-center gap-2 rounded-lg border border-border bg-surface-raised text-xs font-medium text-muted transition-colors hover:border-border-strong hover:text-foreground sm:w-auto sm:px-3"
+          >
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              aria-hidden="true"
+            >
+              <path d="M12 5v14M5 12h14" />
+            </svg>
+            <span className="sr-only sm:not-sr-only">New paper</span>
+          </button>
+          <AccountButton />
+          <ThemeToggle />
+        </div>
       </div>
 
       {open && (

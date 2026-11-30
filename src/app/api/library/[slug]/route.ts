@@ -49,6 +49,7 @@ export async function GET(_req: NextRequest, { params }: RouteContext) {
       updatedAt: entry.updatedAt,
       client: entry.client ?? null,
       durable: true,
+      owned: Boolean(user && user.id === entry.ownerId),
     },
     { headers: NO_STORE },
   );
