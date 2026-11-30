@@ -18,7 +18,7 @@ export async function proxy(request: NextRequest) {
   if (request.nextUrl.pathname.startsWith("/account") || request.nextUrl.pathname.startsWith("/api/history") || request.nextUrl.pathname.startsWith("/api/account") || request.nextUrl.pathname.startsWith("/api/tokens") || request.nextUrl.pathname.startsWith("/auth/")) {
     try {
       const { updateSession } = await import("@/lib/supabase");
-      return updateSession(request);
+      return await updateSession(request);
     } catch {
       return NextResponse.next();
     }

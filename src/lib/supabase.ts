@@ -1,4 +1,4 @@
-import { createServerClient, parseCookieHeader, serializeCookieHeader } from "@supabase/ssr";
+import { createServerClient, parseCookieHeader } from "@supabase/ssr";
 import { createClient as createSbClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { NextRequest } from "next/server";
 import { cookies } from "next/headers";
@@ -76,28 +76,34 @@ export async function requireUser(): Promise<CurrentUser | null> {
 }
 
 /**
- * Refresh the session from request cookies (called by the session helper).
- * Used to keep server-rendered account pages in sync.
+ * Refresh the session from request cookies, returning a `next()`-style
+ * response (the Supabase SSR middleware pattern). Never throws: a bad
+ * Supabase config or an unreachable API degrades to unsigned state
+ * instead of a 500.
  */
 export async function updateSession(request: NextRequest) {
-  const { createServerClient } = await import("@supabase/ssr");
-  let response = new Response();
-  const supabase = createServerClient(url(), anonKey(), {
-    cookies: {
-      getAll() {
-        return parseCookieHeader(request.headers.get("Cookie") ?? "").map(
-          ({ name, value }) => ({ name, value: value ?? "" }),
-        );
+  const { NextResponse } = await import("next/server");
+  try {
+    const { createServerClient } = await import("@supabase/ssr");
+    let supabaseResponse = NextResponse.next({ request });
+    const supabase = createServerClient(url(), anonKey(), {
+      cookies: {
+        getAll() {
+          return parseCookieHeader(request.headers.get("Cookie") ?? "").map(
+            ({ name, value }) => ({ name, value: value ?? "" }),
+          );
+        },
+        setAll(cookiesToSet) {
+          supabaseResponse = NextResponse.next({ request });
+          for (const { name, value, options } of cookiesToSet) {
+            supabaseResponse.cookies.set(name, value, options);
+          }
+        },
       },
-      setAll(cookiesToSet) {
-        response = new Response();
-        for (const { name, value, options } of cookiesToSet) {
-          const cookie = serializeCookieHeader(name, value, options);
-          response.headers.append("set-cookie", cookie);
-        }
-      },
-    },
-  });
-  await supabase.auth.getUser();
-  return response;
+    });
+    await supabase.auth.getUser();
+    return supabaseResponse;
+  } catch {
+    return NextResponse.next({ request });
+  }
 }
