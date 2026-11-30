@@ -10,6 +10,7 @@ import type { ReaderPayload } from "@/lib/types";
 import BrandButton from "./Brand";
 import ThemeToggle from "./ThemeToggle";
 import UrlBar from "./UrlBar";
+import AccountButton from "./AccountButton";
 
 type Props = {
   data: ReaderPayload;
@@ -201,6 +202,7 @@ export default function ReaderToolbar({
           </button>
         )}
 
+        <AccountButton />
         <ThemeToggle />
       </div>
 

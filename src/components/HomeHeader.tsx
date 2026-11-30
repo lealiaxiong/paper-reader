@@ -3,6 +3,7 @@
 import BrandButton from "./Brand";
 import ThemeToggle from "./ThemeToggle";
 import UrlBar from "./UrlBar";
+import AccountButton from "./AccountButton";
 
 type Props = {
   url: string;
@@ -35,6 +36,7 @@ export default function HomeHeader({
             error={error}
           />
         </div>
+        <AccountButton />
         <ThemeToggle />
       </div>
     </header>
