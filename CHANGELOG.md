@@ -11,11 +11,11 @@ release.
 
 ### Added
 
-- Accounts (Supabase Auth + Postgres, env-gated): magic-link sign-in at
-  `/account`, auto-recorded reading history (`/account/history`, CSV export),
-  per-user revocable publishing tokens accepted alongside `PUBLISH_TOKENS`,
-  and account deletion with data export. Anonymous reading is unchanged
-  without Supabase env vars.
+- Accounts (Supabase Auth + Postgres, env-gated): GitHub OAuth sign-in at
+  `/account`, auto-recorded reading history (`/account/history`, CSV export,
+  recent papers in the URL bar), per-user revocable agent keys accepted
+  alongside `PUBLISH_TOKENS`, and account deletion with data export.
+  Anonymous reading is unchanged without Supabase env vars.
 
 ## [0.5.0] - 2026-11-29
 
