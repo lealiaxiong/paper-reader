@@ -214,6 +214,7 @@ describe("publishExplanations", () => {
     const result = await publishExplanations(config, {
       paperUrl: "http://localhost:3000/read/arxiv/2401.01234",
       explanations: { f1: "Short gloss." },
+      client: { name: "opencode", model: "muse-ember" },
     });
     expect(result.url).toContain("?e=");
     const call = (fetchFn as unknown as { mock: { calls: unknown[][] } })
@@ -222,6 +223,7 @@ describe("publishExplanations", () => {
     expect(JSON.parse(call[1].body as string)).toEqual({
       arxivId: "2401.01234",
       explanations: { f1: "Short gloss." },
+      client: { name: "opencode", model: "muse-ember" },
     });
   });
 

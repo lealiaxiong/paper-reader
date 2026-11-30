@@ -437,6 +437,14 @@ and deterministic version drift.
 
 ### M5 — PDF pane, page-level sync, and provenance UX
 
+**Status: Implemented (pending manual verification).** The toggleable
+overlay PDF pane (`src/components/PdfPane.tsx`), deterministic text-derived
+page map, reader→PDF follow sync (on by default, detachable), mobile
+switch, "Open original PDF" actions, and short-link expiry cues are shipped.
+The page map is derived from per-page PDF text with a pure deterministic
+matcher (`src/lib/pdf-page-map.ts`), reusing the shared PDF.js document
+cache (`src/lib/pdf-document.ts`); the model never supplies page numbers.
+
 **Goal:** Show the original PDF beside the reflowed text so readers can verify
 what the model produced, without framing an external viewer.
 

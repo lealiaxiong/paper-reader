@@ -22,6 +22,9 @@ type Props = {
   handoffExpiresAt?: string | null;
   handoffCreatedAt?: string | null;
   client?: { name?: string; model?: string; skillVersion?: string } | null;
+  glossClient?: { name?: string; model?: string; skillVersion?: string } | null;
+  pdfOpen?: boolean;
+  onTogglePdf?: () => void;
 };
 
 /**
@@ -39,6 +42,9 @@ export default function ReaderToolbar({
   handoffExpiresAt,
   handoffCreatedAt,
   client,
+  glossClient,
+  pdfOpen,
+  onTogglePdf,
 }: Props) {
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -46,12 +52,17 @@ export default function ReaderToolbar({
   const paperRef = { source: data.source, id: data.sourceId };
   const isByom = data.provenance === "byom";
   const modelLabel = client?.model?.trim() || client?.name?.trim() || null;
+  const glossModelLabel =
+    glossClient?.model?.trim() || glossClient?.name?.trim() || null;
   // Deterministic paper + BYOM gloss overlay (or local mirror): the paper is
   // still the server's, only the notes came from the user's model.
   const hasByomGlosses =
     !isByom &&
     data.explanationSource === "byom" &&
     data.figures.some((figure) => figure.explanation);
+  const glossTitle = glossModelLabel
+    ? `“In short” figure summaries provided by ${glossModelLabel}`
+    : "“In short” figure summaries provided by your own model";
   const expiryLabel = handoffExpiresAt
     ? `${new Date(handoffExpiresAt).toISOString().replace("T", " ").slice(0, 16)} UTC`
     : null;
@@ -127,11 +138,14 @@ export default function ReaderToolbar({
               </span>
             )}
             {hasByomGlosses && (
-              <span
-                className="max-w-40 truncate rounded-full border border-accent/30 bg-accent/10 px-1.5 py-0.5 text-[9px] font-medium uppercase tracking-wide text-accent-strong"
-                title="Figure and table notes produced by your own model"
-              >
-                Your model
+              <span className="flex min-w-0 items-center gap-1.5" title={glossTitle}>
+                <span className="whitespace-nowrap">“In short” figure summaries provided by</span>
+                <span
+                  className="max-w-40 truncate rounded-full border border-accent/30 bg-accent/10 px-1.5 py-0.5 text-[9px] font-medium uppercase tracking-wide text-accent-strong"
+                  title={glossTitle}
+                >
+                  {glossModelLabel || "Your model"}
+                </span>
               </span>
             )}
           </p>
@@ -157,8 +171,35 @@ export default function ReaderToolbar({
           >
             <path d="M12 5v14M5 12h14" />
           </svg>
-          <span className="sr-only sm:not-sr-only">Open another</span>
+          <span className="sr-only sm:not-sr-only">New paper</span>
         </button>
+
+        {onTogglePdf && (
+          <button
+            type="button"
+            onClick={onTogglePdf}
+            aria-pressed={Boolean(pdfOpen)}
+            aria-label={pdfOpen ? "Close PDF side column" : "Open PDF side column"}
+            title={
+              pdfOpen
+                ? "Close PDF side column"
+                : "Open PDF in side column"
+            }
+            className={`flex h-10 w-10 shrink-0 items-center justify-center gap-2 rounded-lg border text-xs font-medium transition-colors sm:w-auto sm:px-3 ${
+              pdfOpen
+                ? "border-accent bg-accent text-white"
+                : "border-border bg-surface-raised text-muted hover:border-border-strong hover:text-foreground"
+            }`}
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+              <rect x="3" y="4" width="18" height="16" rx="2" />
+              <path d="M15 4v16" />
+            </svg>
+            <span className="sr-only sm:not-sr-only">
+              {pdfOpen ? "Hide PDF" : "Show PDF"}
+            </span>
+          </button>
+        )}
 
         <ThemeToggle />
       </div>

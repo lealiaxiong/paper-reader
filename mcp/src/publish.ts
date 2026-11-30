@@ -266,6 +266,7 @@ export interface ExplanationsResult {
 export interface PublishExplanationsInput {
   paperUrl: string;
   explanations: Record<string, string>;
+  client?: { name?: string; model?: string; skillVersion?: string };
 }
 
 /**
@@ -299,6 +300,7 @@ export async function publishExplanations(
 ): Promise<ExplanationsResult> {
   const { arxivId, slug } = parsePaperUrl(input.paperUrl);
   const payload: Record<string, unknown> = { explanations: input.explanations };
+  if (input.client) payload.client = input.client;
   if (slug) {
     payload.slug = slug;
     payload.arxivId = arxivId;

@@ -108,6 +108,12 @@ export default function FigureSidebar({ data, activeParaId, activeFigureIds }: P
   }, [activeParaId, activeFigureIds, currentCarouselFigure]);
 
   const hasExplanations = data.figures.some((figure) => !!figure.explanation);
+  // Deterministic + BYOM-gloss papers already credit the notes in the top
+  // pill ("In short notes provided by …"); repeating the caption above the
+  // figure list is pure duplication. BYOM papers keep the rail note because
+  // their top pill credits the paper, not the notes.
+  const hideRailNote =
+    data.provenance !== "byom" && data.explanationSource === "byom";
 
   if (data.figures.length === 0) {
     return (
@@ -124,7 +130,7 @@ export default function FigureSidebar({ data, activeParaId, activeFigureIds }: P
       <div className="sticky top-[calc(var(--header-height)+1rem)] flex max-h-[calc(100dvh-var(--header-height)-2rem)] flex-col">
         <div className="pb-2">
           <h2 className="font-sans text-xs font-semibold text-muted">Figures</h2>
-          {hasExplanations && (
+          {hasExplanations && !hideRailNote && (
             <p className="mt-1 font-sans text-[11px] leading-tight text-subtle">
               {explanationNote(data.explanationSource)}
             </p>

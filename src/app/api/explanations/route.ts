@@ -144,7 +144,10 @@ export async function POST(req: NextRequest) {
     }
 
     try {
-      const updated = await updateHandoffExplanations(built.slug, built.explanations);
+      const updated = await updateHandoffExplanations(
+        built.slug,
+        built.explanations,
+      );
       if (!updated) {
         await recordExplanationPublish(false);
         return apiError(410, "HANDOFF_EXPIRED", "This handoff has expired.");
@@ -180,6 +183,7 @@ export async function POST(req: NextRequest) {
       arxivId: built.arxivId,
       publisherId: auth!.publisherId,
       explanations: built.explanations,
+      ...(built.client ? { client: built.client } : {}),
     });
     await recordExplanationPublish(true);
     return NextResponse.json(

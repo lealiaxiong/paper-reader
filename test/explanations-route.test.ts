@@ -62,7 +62,11 @@ describe("explanations routes", () => {
   it("creates an overlay readable via the gloss route", async () => {
     const res = await POST(
       postRequest(
-        { arxivId: "2401.01234", explanations: { f1: "Short gloss." } },
+        {
+          arxivId: "2401.01234",
+          explanations: { f1: "Short gloss." },
+          client: { name: "opencode", model: "muse-ember" },
+        },
         "test-token",
       ),
     );
@@ -79,9 +83,11 @@ describe("explanations routes", () => {
     const glossBody = (await glossRes.json()) as {
       explanations: Record<string, string>;
       arxivId: string;
+      client?: { name?: string; model?: string };
     };
     expect(glossBody.arxivId).toBe("2401.01234");
     expect(glossBody.explanations).toEqual({ f1: "Short gloss." });
+    expect(glossBody.client?.model).toBe("muse-ember");
   });
 
   it("returns 410 for an unknown gloss slug", async () => {

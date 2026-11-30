@@ -130,6 +130,9 @@ export default function FigureSlot({ data, activeParaId, activeFigureIds }: Prop
     ? current.caption || "Figure cited by this paragraph"
     : "Browse all figures and tables";
   const hasExplanations = data.figures.some((figure) => !!figure.explanation);
+  // See FigureSidebar: the top pill already credits gloss notes.
+  const hideRailNote =
+    data.provenance !== "byom" && data.explanationSource === "byom";
 
   return (
     <div
@@ -163,7 +166,7 @@ export default function FigureSlot({ data, activeParaId, activeFigureIds }: Prop
               )}
             </div>
           </div>
-          {hasExplanations && (
+          {hasExplanations && !hideRailNote && (
             <p className="px-4 pt-1 font-sans text-[11px] leading-tight text-subtle">
               {explanationNote(data.explanationSource)}
             </p>

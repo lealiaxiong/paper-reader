@@ -68,10 +68,12 @@ and write glosses keyed by figure/table id.
 
 - One or two plain-English sentences per figure or table; plain text only, at
   most 500 characters. Never invent numbers beyond the caption and citing text.
-- Call `publish_explanations` with the paper's URL and the glosses map, e.g.
-  `publish_explanations("https://paper-reader-omega.vercel.app/read/arxiv/<id>", { "f1": "…" })`.
+- Call `publish_explanations` with the paper's URL, the glosses map, and a
+  `client` object identifying you (`name`, `model`, `skillVersion`), e.g.
+  `publish_explanations("<paperUrl>", { "f1": "…" }, { "name": "<agent>", "model": "<your model>" })`.
   For a BYOM paper, pass its `/read/arxiv/<id>?h=<slug>` URL so the glosses
-  update the handoff in place.
+  update the handoff in place. The reader credits these notes as
+  "In short notes provided by <your model>".
 - Return the URL the tool gives you: `/read/arxiv/<id>?e=<slug>` for an
   overlay (or the same `?h=` URL for a handoff update). Tell the user it
   expires like other capability links. Glosses replace the server's

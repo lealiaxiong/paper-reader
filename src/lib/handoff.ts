@@ -277,6 +277,9 @@ export async function updateHandoffExplanations(
   const record = await getHandoff(slug);
   if (!record) return undefined;
 
+  // The paper's client (extraction model) stays authoritative for the top
+  // pill; a later gloss pass must not relabel the paper. Gloss-model credit
+  // for BYOM papers stays in the figure rail's note.
   const updated: HandoffRecord = {
     ...record,
     payload: {

@@ -11,6 +11,7 @@ export interface GlossRecord {
   arxivId: string;
   publisherId: string;
   explanations: Record<string, string>;
+  client?: { name?: string; model?: string; skillVersion?: string };
   createdAt: number;
   expiresAt: number;
 }
@@ -19,6 +20,7 @@ export interface CreateGlossInput {
   arxivId: string;
   publisherId: string;
   explanations: Record<string, string>;
+  client?: { name?: string; model?: string; skillVersion?: string };
 }
 
 export class GlossStorageError extends Error {}
@@ -51,6 +53,7 @@ export async function createGloss(
     arxivId: input.arxivId,
     publisherId: input.publisherId,
     explanations: input.explanations,
+    ...(input.client ? { client: input.client } : {}),
     createdAt: now,
     expiresAt: now + ttl * 1000,
   };

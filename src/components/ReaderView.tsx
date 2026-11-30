@@ -16,6 +16,7 @@ import {
 } from "@/lib/gloss-merge";
 import FigureSidebar from "./FigureSidebar";
 import FigureSlot from "./FigureSlot";
+import PdfPane from "./PdfPane";
 import HomeHeader from "./HomeHeader";
 import ReaderBody from "./ReaderBody";
 import ReaderToolbar from "./ReaderToolbar";
@@ -64,6 +65,14 @@ export default function ReaderView({ source, sourceId, handoffSlug, glossSlug }:
   const [data, setData] = useState<ReaderPayload | null>(null);
   const [handoffExpiresAt, setHandoffExpiresAt] = useState<string | null>(null);
   const [handoffCreatedAt, setHandoffCreatedAt] = useState<string | null>(null);
+  const [glossClient, setGlossClient] = useState<{
+    name?: string;
+    model?: string;
+    skillVersion?: string;
+  } | null>(null);
+  const [glossExpiresAt, setGlossExpiresAt] = useState<string | null>(null);
+  const [pdfOpen, setPdfOpen] = useState(false);
+  const [pdfFollow, setPdfFollow] = useState(true);
   const [handoffClient, setHandoffClient] = useState<{
     name?: string;
     model?: string;
@@ -157,7 +166,17 @@ export default function ReaderView({ source, sourceId, handoffSlug, glossSlug }:
               const glossJson = (await glossRes.json()) as {
                 explanations?: Record<string, string>;
                 arxivId?: string;
+                expiresAt?: string;
+                client?: {
+                  name?: string;
+                  model?: string;
+                  skillVersion?: string;
+                };
               };
+              if (glossJson.arxivId === sourceId && glossJson.expiresAt) {
+                setGlossExpiresAt(glossJson.expiresAt);
+              }
+              if (glossJson.client) setGlossClient(glossJson.client);
               if (
                 glossJson.arxivId === sourceId &&
                 glossJson.explanations &&
@@ -350,13 +369,20 @@ export default function ReaderView({ source, sourceId, handoffSlug, glossSlug }:
         handoffExpiresAt={handoffExpiresAt}
         handoffCreatedAt={handoffCreatedAt}
         client={handoffClient}
+        glossClient={glossClient}
+        pdfOpen={pdfOpen}
+        onTogglePdf={() => setPdfOpen((v) => !v)}
       />
 
       <main
         className={`mx-auto w-full max-w-[1400px] pb-[calc(3.5rem+env(safe-area-inset-bottom))] xl:items-stretch xl:px-4 xl:pb-0 ${
-          data.figures.length > 0
-            ? "xl:grid xl:grid-cols-[minmax(0,650px)_minmax(0,360px)] xl:justify-center xl:gap-6"
-            : ""
+          pdfOpen
+            ? data.figures.length > 0
+              ? "xl:grid xl:grid-cols-[minmax(0,650px)_minmax(0,360px)_minmax(0,420px)] xl:justify-center xl:gap-6"
+              : "xl:grid xl:grid-cols-[minmax(0,650px)_minmax(0,420px)] xl:justify-center xl:gap-6"
+            : data.figures.length > 0
+              ? "xl:grid xl:grid-cols-[minmax(0,650px)_minmax(0,360px)] xl:justify-center xl:gap-6"
+              : ""
         }`}
       >
         <ReaderBody
@@ -369,6 +395,19 @@ export default function ReaderView({ source, sourceId, handoffSlug, glossSlug }:
             data={data}
             activeParaId={activeParaId}
             activeFigureIds={activeFigureIds}
+          />
+        )}
+        {pdfOpen && (
+          <PdfPane
+            key={sourceId}
+            arxivId={sourceId}
+            data={data}
+            activeParaId={activeParaId}
+            follow={pdfFollow}
+            handoffExpiresAt={handoffExpiresAt}
+            glossExpiresAt={glossExpiresAt}
+            onFollowChange={setPdfFollow}
+            onClose={() => setPdfOpen(false)}
           />
         )}
         <FigureSlot

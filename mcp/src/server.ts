@@ -96,6 +96,13 @@ async function main(): Promise<void> {
       inputSchema: {
         paperUrl: z.string(),
         explanations: z.record(z.string(), z.string()),
+        client: z
+          .object({
+            name: z.string().max(80).optional(),
+            model: z.string().max(120).optional(),
+            skillVersion: z.string().max(40).optional(),
+          })
+          .optional(),
       },
     },
     async (args) => {
@@ -104,6 +111,7 @@ async function main(): Promise<void> {
         const result = await publishExplanations(config, {
           paperUrl: args.paperUrl,
           explanations: args.explanations,
+          ...(args.client ? { client: args.client } : {}),
         });
         const text = `${result.url} (expires ${result.expiresAt})`;
         return {

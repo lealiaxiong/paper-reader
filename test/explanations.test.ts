@@ -44,6 +44,19 @@ function handoffPayload(): ReaderPayload {
 }
 
 describe("buildExplanationsPayload", () => {
+  it("carries the publishing client through", () => {
+    const built = buildExplanationsPayload({
+      arxivId: "2401.01234",
+      explanations: { f1: "Short gloss." },
+      client: { name: "opencode", model: "muse-ember", skillVersion: "0.3.0" },
+    });
+    expect(built.client).toEqual({
+      name: "opencode",
+      model: "muse-ember",
+      skillVersion: "0.3.0",
+    });
+  });
+
   it("strips HTML and control characters to plain text", () => {
     const built = buildExplanationsPayload({
       arxivId: "2401.01234",

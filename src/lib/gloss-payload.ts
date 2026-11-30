@@ -25,11 +25,20 @@ export class ExplanationsPayloadError extends Error {
   }
 }
 
+const ClientSchema = z
+  .object({
+    name: z.string().max(80).optional(),
+    model: z.string().max(120).optional(),
+    skillVersion: z.string().max(40).optional(),
+  })
+  .strict();
+
 const ExplanationsSchema = z
   .object({
     slug: z.string().optional(),
     arxivId: z.string().optional(),
     explanations: z.record(z.string(), z.string()),
+    client: ClientSchema.optional(),
   })
   .strict();
 
@@ -37,6 +46,7 @@ export interface BuiltExplanations {
   slug?: string;
   arxivId?: string;
   explanations: Record<string, string>;
+  client?: { name?: string; model?: string; skillVersion?: string };
 }
 
 function plainText(value: string): string {
@@ -128,5 +138,6 @@ export function buildExplanationsPayload(body: unknown): BuiltExplanations {
     ...(input.slug ? { slug: input.slug } : {}),
     ...(input.arxivId ? { arxivId: input.arxivId } : {}),
     explanations,
+    ...(input.client ? { client: input.client } : {}),
   };
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { PDFDocumentProxy } from "pdfjs-dist";
+import { loadPdfDocument, loadPdfLib } from "@/lib/pdf-document";
 
 type Props = {
   arxivId: string;
@@ -13,46 +13,8 @@ type Props = {
   detail?: boolean;
 };
 
+/** Render task handle for cancellation (typed above). */
 type RenderTask = { cancel: () => void };
-type PdfJSLib = typeof import("pdfjs-dist");
-
-/** One `getDocument` promise per paper so concurrent cards share a load. */
-const docCache = new Map<string, Promise<PDFDocumentProxy>>();
-let libPromise: Promise<PdfJSLib> | null = null;
-
-/**
- * Lazy-load pdfjs-dist so deterministic readers (which never render crops)
- * don't pay for the bundle. The worker is same-origin via `worker-src`.
- */
-function loadLib(): Promise<PdfJSLib> {
-  if (libPromise) return libPromise;
-  libPromise = import("pdfjs-dist").then((lib) => {
-    lib.GlobalWorkerOptions.workerSrc = new URL(
-      "pdfjs-dist/build/pdf.worker.min.mjs",
-      import.meta.url,
-    ).toString();
-    return lib;
-  });
-  return libPromise;
-}
-
-function loadDocument(
-  lib: PdfJSLib,
-  arxivId: string,
-): Promise<PDFDocumentProxy> {
-  const cached = docCache.get(arxivId);
-  if (cached) return cached;
-  const task = lib.getDocument({
-    url: `/api/pdf/arxiv/${encodeURIComponent(arxivId)}`,
-    enableXfa: false,
-  });
-  const promise = task.promise;
-  docCache.set(arxivId, promise);
-  promise.catch(() => {
-    if (docCache.get(arxivId) === promise) docCache.delete(arxivId);
-  });
-  return promise;
-}
 
 function isValidBbox(
   bbox: readonly [number, number, number, number] | undefined,
@@ -89,9 +51,9 @@ export default function FigureCrop({
       const display = canvasRef.current;
       if (!display) return;
       try {
-        const lib = await loadLib();
+        const lib = await loadPdfLib();
         if (cancelled) return;
-        const doc = await loadDocument(lib, arxivId);
+        const doc = await loadPdfDocument(lib, arxivId);
         if (cancelled) return;
         const page = await doc.getPage(pdfPage);
         if (cancelled) return;
