@@ -1,6 +1,6 @@
 # Bring Your Own Model (BYOM): PDF extraction using the user's own agent
 
-Status: design, not implemented. Target clients, in order: **OpenCode (v1)**, **Claude (v2)**, **ChatGPT (v3)**. The contract is client-agnostic; only the delivery layer changes.
+Status: OpenCode (v1) shipped; Claude (v2) and ChatGPT (v3) are next. The contract is client-agnostic; only the delivery layer changes.
 
 ## Problem
 
@@ -26,6 +26,23 @@ OpenCode is a better v1 than a chat app because it is an agentic CLI, not just a
 - **Bring-your-own provider.** It runs on whatever the user configured (`opencode auth login`, Copilot, local models), so inference never bills the deploy owner.
 - **Live contract.** The skill can point the model at `src/lib/types.ts` and `src/lib/paper.ts`, so the schema is self-documenting and stays in sync.
 - **Trade-off:** smaller, developer-heavy audience than Claude/ChatGPT. That is acceptable for a v1 that proves the pipeline; Claude follows with the same contract.
+
+## Client surfaces (v2/v3 direction)
+
+The publish contract is transport-agnostic (`paper_format`, `publish_paper`,
+`publish_explanations` against `POST /api/publish` + `POST /api/explanations`),
+so Claude/ChatGPT mostly need *packaging*, not a new server:
+
+| Surface | Transport today | What's left |
+| --- | --- | --- |
+| Claude Desktop / Code | **Local stdio** — same `paper-reader-mcp` binary already works unmodified; serve it via the installer | Claude-flavored skill wording + install docs in the tools package |
+| ChatGPT desktop | **Local stdio** — same binary (desktop runs local MCP servers) | Same as above; no remote host needed |
+| Claude web / ChatGPT web | **Hosted remote connector** (HTTPS) — needed because web clients have no shell/local process | Remote MCP server with Supabase session/OAuth auth; long-lived `PUBLISH_TOKENS` must not be forwarded (M6 accounts own this) |
+| ChatGPT web plans | Remote connector, but write tools are plan-gated (Business/Enterprise Edu full; Pro read-only) | Expect desktop as the personal-plan on-ramp; web as admin workspaces |
+
+Sequence: stdio reuse first (nearly free — same binary, new docs), remote
+connector later (auth/session surface, tolls/audit, and the M6 credential
+migration all land together).
 
 ## Architecture (OpenCode v1)
 

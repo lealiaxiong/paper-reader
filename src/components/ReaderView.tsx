@@ -58,6 +58,8 @@ function readApiError(json: unknown): {
 
 export default function ReaderView({ source, sourceId, handoffSlug, glossSlug, librarySlug }: Props) {
   const router = useRouter();
+  // M9 kill switch (default ON): hides the PDF surface, reading unaffected.
+  const pdfPaneEnabled = process.env.NEXT_PUBLIC_ENABLE_PDF_PANE !== "false";
   const [url, setUrl] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -430,7 +432,7 @@ export default function ReaderView({ source, sourceId, handoffSlug, glossSlug, l
         onForkLibrary={librarySlug && !libraryOwned ? forkLibrary : undefined}
         onDeleteLibrary={librarySlug && libraryOwned ? deleteLibrary : undefined}
         pdfOpen={pdfOpen}
-        onTogglePdf={() => setPdfOpen((v) => !v)}
+        onTogglePdf={pdfPaneEnabled ? () => setPdfOpen((v) => !v) : undefined}
       />
 
       <main
@@ -456,7 +458,7 @@ export default function ReaderView({ source, sourceId, handoffSlug, glossSlug, l
             activeFigureIds={activeFigureIds}
           />
         )}
-        {pdfOpen && (
+        {pdfPaneEnabled && pdfOpen && (
           <PdfPane
             key={sourceId}
             arxivId={sourceId}

@@ -67,6 +67,8 @@ export interface ReaderData {
   provenance?: PaperProvenance;
   /** Source format; absent on legacy cached entries (html). */
   format?: PaperFormat;
+  /** Which HTML provider served the paper (deterministic loads). */
+  htmlProvider?: "arxiv-html" | "ar5iv";
   /**
    * Who wrote the figure explanations. Set client-side when a BYOM gloss
    * overlay is merged; absent means the server's Muse Ember path. Never

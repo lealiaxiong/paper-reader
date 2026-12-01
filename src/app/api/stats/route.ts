@@ -46,24 +46,29 @@ export async function GET(req: NextRequest) {
     new Date(Date.now() - i * DAY_MS).toISOString().slice(0, 10),
   );
 
-  const [loads, papers, cacheHits, cacheMisses, errors, byom] = await Promise.all([
-    redis.mget<(number | null)[]>(...dates.map((d) => `stats:loads:${d}`)),
-    redis.hgetall<Record<string, unknown>>("stats:papers"),
-    redis.get<number>("stats:cache:hits"),
-    redis.get<number>("stats:cache:misses"),
-    redis.get<number>("stats:errors"),
-    redis.mget<(number | null)[]>(
-      "stats:byom:publish:ok",
-      "stats:byom:publish:fail",
-      "stats:byom:sanitize-rejections",
-      "stats:byom:handoff-hits",
-      "stats:byom:handoff-expired",
-      "stats:byom:explanations:ok",
-      "stats:byom:explanations:fail",
-      "stats:byom:gloss-hits",
-      "stats:byom:gloss-expired",
-    ),
-  ]);
+  const [loads, papers, cacheHits, cacheMisses, errors, byom, providers] =
+    await Promise.all([
+      redis.mget<(number | null)[]>(...dates.map((d) => `stats:loads:${d}`)),
+      redis.hgetall<Record<string, unknown>>("stats:papers"),
+      redis.get<number>("stats:cache:hits"),
+      redis.get<number>("stats:cache:misses"),
+      redis.get<number>("stats:errors"),
+      redis.mget<(number | null)[]>(
+        "stats:byom:publish:ok",
+        "stats:byom:publish:fail",
+        "stats:byom:sanitize-rejections",
+        "stats:byom:handoff-hits",
+        "stats:byom:handoff-expired",
+        "stats:byom:explanations:ok",
+        "stats:byom:explanations:fail",
+        "stats:byom:gloss-hits",
+        "stats:byom:gloss-expired",
+      ),
+      redis.mget<(number | null)[]>(
+        "stats:provider:arxiv-html",
+        "stats:provider:ar5iv",
+      ),
+    ]);
 
   const loadsByDay = dates.map((date, i) => ({
     date,
@@ -103,6 +108,10 @@ export async function GET(req: NextRequest) {
         explanationsFail: Number(byom[6] ?? 0),
         glossHits: Number(byom[7] ?? 0),
         glossExpired: Number(byom[8] ?? 0),
+      },
+      providers: {
+        arxivHtml: Number(providers[0] ?? 0),
+        ar5iv: Number(providers[1] ?? 0),
       },
       topPapers,
     },

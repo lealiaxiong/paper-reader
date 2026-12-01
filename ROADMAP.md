@@ -591,6 +591,14 @@ server.
 
 ### M9 — Hardening, observability, and rollout
 
+**Status: Implemented (pending runbook drill).** Provider-mix stats
+(`/api/stats` `providers` block, `stats:provider:*`), per-publisher daily
+quotas (200/day by default, in addition to the 20/min limiter), env kill
+switches for BYOM ingest and the PDF pane, reserved flags for M7/M8,
+CSP review (Supabase + arXiv owners on `connect-src`), and
+`docs/operations.md` (runbook, rollback drill, retention/takedown, privacy)
+are all in place. A production rollback drill still needs to happen.
+
 **Goal:** Make every path operable, measurable, and safe before broad exposure.
 
 **Tasks:**
@@ -615,6 +623,34 @@ without disabling the app; anonymous reading survives incidents; a rollback
 drill has run.
 
 **Risks:** Metrics blind spots; quota tuning; flag complexity.
+
+### M10 — Claude / ChatGPT adapters
+
+**Status: Not yet started.** OpenCode (v1) shipped; this milestone is Open
+Decision 1 (`§13`). Its purpose is packaging, not a contract change — the
+publish contract and server validation already exist.
+
+**Goal:** Claude and ChatGPT users can BYOM-publish without switching to
+OpenCode, on the same `ReaderPayload` contract.
+
+**Tasks:**
+- **Desktop/CLI (stdio reuse):** Claude Desktop, Claude Code, and ChatGPT
+  desktop run the same local `paper-reader-mcp` binary over stdio — ship
+  desktop install docs + a Claude/ChatGPT-flavored skill (extract contract
+  lives in `docs/bring-your-own-model.md`) in the tools package.
+- **Web (remote connector):** host an HTTPS MCP server for Claude web and
+  ChatGPT web with Supabase session/OAuth credentials (M6) instead of
+  forwarding a long-lived publisher token; keep the audit trail (publisher
+  identity → rate limits → takedown) identical to the stdio path. ChatGPT
+  web write tools are plan-gated, so desktop remains the personal-plan path.
+- Add adapter-specific setup docs and live end-to-end runs on each surface.
+
+**Acceptance criteria:** the same payload publishes through stdio and the
+remote connector; the remote path never sees `PUBLISH_TOKENS`; account
+session identity gates the remote connector.
+
+**Risks:** provider-specific upload/attachment limits on web surfaces;
+Connector review/app-approval latency; session/OAuth token expiry mid-run.
 
 ## 10. Cache and ephemeral handoff
 

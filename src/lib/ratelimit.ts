@@ -29,6 +29,33 @@ export const publishLimiter = redis
     })
   : null;
 
+/** Daily per-publisher quota for BYOM writes (publish + explanations). */
+export function dailyQuota(): number {
+  const parsed = Number(process.env.BYOM_DAILY_QUOTA ?? "200");
+  return Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : 200;
+}
+
+/**
+ * Fixed-window daily quota per publisher. Returns when the publisher is
+ * over quota (caller returns 429). No Redis = unlimited (dev/tests), and a
+ * limiter outage never blocks a valid write.
+ */
+export async function overDailyQuota(publisherId: string): Promise<boolean> {
+  if (!redis) return false;
+  try {
+    const day = new Date().toISOString().slice(0, 10);
+    const key = `quota:byom:${publisherId}:${day}`;
+    const count = await redis.incr(key);
+    if (count === 1) {
+      await redis.expire(key, 86_400);
+    }
+    return count > dailyQuota();
+  } catch (err) {
+    console.warn("Daily quota check failed (allowing request):", err);
+    return false;
+  }
+}
+
 /** Client IP behind the Vercel proxy, with conservative fallbacks. */
 export function clientIp(req: NextRequest): string {
   return (

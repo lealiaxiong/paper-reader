@@ -7,7 +7,9 @@ export async function loadSourcePaper(ref: SourceRef): Promise<ReaderData> {
   switch (ref.source) {
     case "arxiv": {
       const paper = await fetchPaperHtml(ref.id);
-      return processPaper(ref.id, paper.html, paper.baseUrl);
+      const data = await processPaper(ref.id, paper.html, paper.baseUrl);
+      data.htmlProvider = paper.provider;
+      return data;
     }
   }
 }

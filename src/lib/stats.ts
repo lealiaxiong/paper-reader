@@ -22,18 +22,22 @@ function productionClient(): Redis | null {
 export async function recordPaperLoad(
   ref: SourceRef,
   cacheHit: boolean,
+  htmlProvider?: "arxiv-html" | "ar5iv",
 ): Promise<void> {
   const client = productionClient();
   if (!client) return;
   const day = utcDay();
   try {
-    await client
+    const pipeline = client
       .pipeline()
       .incr(`stats:loads:${day}`)
       .incr(cacheHit ? "stats:cache:hits" : "stats:cache:misses")
       .hincrby("stats:papers", `${ref.source}:${ref.id}`, 1)
-      .expire(`stats:loads:${day}`, DAYS_RETAINED * DAY_SECONDS)
-      .exec();
+      .expire(`stats:loads:${day}`, DAYS_RETAINED * DAY_SECONDS);
+    if (htmlProvider) {
+      pipeline.incr(`stats:provider:${htmlProvider}`);
+    }
+    await pipeline.exec();
   } catch (err) {
     console.warn("Stats write failed:", err);
   }

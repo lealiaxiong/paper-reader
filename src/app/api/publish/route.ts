@@ -17,6 +17,8 @@ import {
   type BuiltHandoff,
 } from "@/lib/handoff-payload";
 import { apiError } from "@/lib/http";
+import { isEnabled } from "@/lib/flags";
+import { overDailyQuota } from "@/lib/ratelimit";
 import { probePaperHtml } from "@/lib/paper";
 import {
   authenticatePublisherWithAccounts,
@@ -30,6 +32,14 @@ export const maxDuration = 30;
 
 /** BYOM ingest: validate, sanitize, verify, and hand off without caching. */
 export async function POST(req: NextRequest) {
+  if (!isEnabled("BYOM_INGEST")) {
+    return apiError(
+      503,
+      "PUBLISH_DISABLED",
+      "Publishing is temporarily disabled on this deployment.",
+    );
+  }
+
   if (!isPublishConfigured()) {
     return apiError(
       503,
@@ -41,6 +51,19 @@ export async function POST(req: NextRequest) {
   const auth = await authenticatePublisherWithAccounts(req);
   if (!auth) {
     return apiError(401, "UNAUTHORIZED", "A valid publisher token is required.");
+  }
+
+  try {
+    if (await overDailyQuota(auth.publisherId)) {
+      await recordByomPublish(false);
+      return apiError(
+        429,
+        "RATE_LIMITED",
+        "Daily publish quota reached. Please try again tomorrow.",
+      );
+    }
+  } catch {
+    // overDailyQuota already logs; never block on quota internals.
   }
 
   if (publishLimiter) {

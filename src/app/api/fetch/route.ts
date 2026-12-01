@@ -77,7 +77,7 @@ export async function POST(req: NextRequest) {
 
   const cached = await getCached(ref);
   if (cached) {
-    await recordPaperLoad(ref, true);
+    await recordPaperLoad(ref, true, cached.htmlProvider);
     // Best-effort history for signed-in readers; never blocks the read.
     const user = await getCurrentUser();
     if (user) {
@@ -94,7 +94,7 @@ export async function POST(req: NextRequest) {
 
   try {
     const data = await loadPaper(ref);
-    await recordPaperLoad(ref, false);
+    await recordPaperLoad(ref, false, data.htmlProvider);
     const user = await getCurrentUser();
     if (user) {
       await recordHistory(user.id, {

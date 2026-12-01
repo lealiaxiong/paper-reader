@@ -12,6 +12,8 @@ import {
   updateHandoffExplanations,
 } from "@/lib/handoff";
 import { apiError } from "@/lib/http";
+import { isEnabled } from "@/lib/flags";
+import { overDailyQuota } from "@/lib/ratelimit";
 import {
   authenticatePublisherWithAccounts,
   isAdminRequest,
@@ -29,6 +31,14 @@ export const maxDuration = 30;
  * shared paper:* cache and never mutates paragraphs or the figure map.
  */
 export async function POST(req: NextRequest) {
+  if (!isEnabled("BYOM_INGEST")) {
+    return apiError(
+      503,
+      "PUBLISH_DISABLED",
+      "Publishing is temporarily disabled on this deployment.",
+    );
+  }
+
   if (!isPublishConfigured()) {
     return apiError(
       503,
@@ -42,6 +52,21 @@ export async function POST(req: NextRequest) {
   if (!auth && !admin) {
     await recordExplanationPublish(false);
     return apiError(401, "UNAUTHORIZED", "A valid publisher token is required.");
+  }
+
+  if (auth) {
+    try {
+      if (await overDailyQuota(auth.publisherId)) {
+        await recordExplanationPublish(false);
+        return apiError(
+          429,
+          "RATE_LIMITED",
+          "Daily quota reached. Please try again tomorrow.",
+        );
+      }
+    } catch {
+      // overDailyQuota already handles its own errors.
+    }
   }
 
   if (publishLimiter && auth) {
