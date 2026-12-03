@@ -28,13 +28,14 @@ async function main(): Promise<void> {
     return;
   }
 
-  const server = new McpServer({ name: "paper-reader-mcp", version: "0.3.2" });
+  const server = new McpServer({ name: "paper-reader-mcp", version: "0.3.4" });
 
   server.registerTool(
     "paper_format",
     {
       title: "Get the Paper Reader publish format",
-      description: "Returns the publish JSON Schema and a worked example.",
+      description:
+        "Start every BYOM paper here: returns the publish JSON Schema and a worked example. Always call this first.",
       inputSchema: {},
     },
     async () => {
@@ -51,7 +52,7 @@ async function main(): Promise<void> {
     {
       title: "Publish a BYOM paper",
       description:
-        "Publishes an invented or model-extracted payload to Paper Reader and returns its ephemeral URL.",
+        "Publishes your model-extracted arXiv payload to Paper Reader and returns its reader URL. Emit p1…/f1… ids, ordered mathTex, @@K{0}@@ placeholders, verbatim captions, and pdfPage/bbox figures per paper_format; let the server recompute the figure map.",
       inputSchema: {
         arxivId: z.string(),
         title: z.string(),
@@ -96,7 +97,7 @@ async function main(): Promise<void> {
     {
       title: "Publish figure explanations for a paper",
       description:
-        "Attaches plain-English figure glosses to a Paper Reader paper URL, or updates a BYOM handoff's glosses in place. Pass the paper's /read/arxiv/<id> URL (with ?h= for a BYOM handoff) and glosses keyed by figure id.",
+        "Attaches plain-English figure glosses to a Paper Reader paper URL, or updates a BYOM handoff's glosses in place. Pass the paper's /read/arxiv/<id> URL (with ?h= for a BYOM handoff) and glosses keyed by figure id. Keep glosses 1-2 sentences, plain text, at most 500 characters; never invent numbers.",
       inputSchema: {
         paperUrl: z.string(),
         explanations: z.record(z.string(), z.string()),

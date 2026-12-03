@@ -13,7 +13,12 @@ import {
   publishPaper,
 } from "../mcp/src/publish";
 import {
+  chatgptTomlBlock,
+  claudeConfig,
+  claudeDesktopConfigPath,
   install,
+  mergeChatgptToml,
+  mergeMcpServersConfig,
   mergeOpencodeConfig,
   opencodeConfig,
 } from "../mcp/src/install";
@@ -263,6 +268,51 @@ describe("installer", () => {
         },
       },
     });
+  });
+
+  it("generates the Claude (mcpServers) configuration", () => {
+    expect(claudeConfig("/tmp/paper-reader-mcp/dist/server.js", "tok123")).toEqual({
+      mcpServers: {
+        "paper-reader": {
+          command: process.execPath,
+          args: ["/tmp/paper-reader-mcp/dist/server.js"],
+          env: {
+            PAPER_READER_URL: "https://paper-reader-omega.vercel.app",
+            PAPER_READER_TOKEN: "tok123",
+          },
+        },
+      },
+    });
+    expect(claudeDesktopConfigPath("darwin")).toContain(
+      "Library/Application Support/Claude/claude_desktop_config.json",
+    );
+    expect(claudeDesktopConfigPath("win32", { APPDATA: "C:\\Roam" })).toContain(
+      "claude_desktop_config.json",
+    );
+  });
+
+  it("merges Claude JSON preserving other servers", () => {
+    const merged = mergeMcpServersConfig(
+      JSON.stringify({ mcpServers: { other: { command: "x" } } }),
+      "/tmp/server.js",
+      "tok",
+    ) as { mcpServers: Record<string, unknown> };
+    expect(merged.mcpServers.other).toEqual({ command: "x" });
+    expect(merged.mcpServers["paper-reader"]).toMatchObject({ command: process.execPath });
+    expect(() =>
+      mergeMcpServersConfig("not json", "/tmp/server.js", "t"),
+    ).toThrow(/Invalid JSON/);
+  });
+
+  it("merges ChatGPT TOML blocks (append + replace)", () => {
+    const block = chatgptTomlBlock("/tmp/server.js", "tok");
+    const added = mergeChatgptToml('[mcp_servers.other]\ncommand = "x"\n', block);
+    expect(added).toContain('[mcp_servers.paper-reader]');
+    expect(added).toContain('[mcp_servers.other]');
+    // Re-running replaces the section rather than duplicating it.
+    const replaced = mergeChatgptToml(added, block);
+    expect(replaced.match(/\[mcp_servers\.paper-reader\]/g)).toHaveLength(1);
+    expect(replaced).toContain("PAPER_READER_TOKEN = \"tok\"");
   });
 
   it("copies the bundled skill without a repository checkout", () => {

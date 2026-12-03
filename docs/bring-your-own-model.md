@@ -44,6 +44,19 @@ Sequence: stdio reuse first (nearly free — same binary, new docs), remote
 connector later (auth/session surface, tolls/audit, and the M6 credential
 migration all land together).
 
+### Hosted connector (M10b, shipped)
+
+`POST /api/mcp` — Streamable HTTP in the same app, stateless, same three
+tools. Identity is the caller's **Supabase session/OAuth access token**
+(Bearer) or session cookie; no long-lived publisher token is forwarded.
+Tools run the identical in-app ingest, so rate limits, quotas, sanitization,
+and takedown behave the same as the stdio path. Add it to Claude web /
+ChatGPT web as a custom MCP server pointing at
+`https://paper-reader-omega.vercel.app/api/mcp`; register the Supabase
+project's OIDC discovery (`…/auth/v1/.well-known/openid-configuration`) as
+the OAuth provider so connector logins land in the same account identity
+used by `/account`.
+
 ## Architecture (OpenCode v1)
 
 ```

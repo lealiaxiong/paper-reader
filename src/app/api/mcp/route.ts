@@ -1,0 +1,178 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
+import { z } from "zod";
+import { authenticateMcpRequest } from "@/lib/mcp-bridge";
+import { runPublishCore } from "@/lib/publish-core";
+import { runExplanationsCore } from "@/lib/explanations-core";
+import { formatPaperFormat, parsePaperUrl } from "@/lib/mcp-tool";
+
+export const maxDuration = 30;
+
+const MAX_MCP_BYTES = 128 * 1024;
+
+/**
+ * Hosted (remote) MCP endpoint for Claude/ChatGPT web (M10b). Stateless
+ * Streamable HTTP: one POST per request, no server-held session. Identity
+ * is the caller's Supabase access token or session cookie — never a
+ * long-lived publisher token. Tools run the same ingest cores and auth as
+ * POST /api/publish + POST /api/explanations (in-process, one trust
+ * boundary, identical rate limits/quotas).
+ */
+export async function POST(req: NextRequest) {
+  const auth = await authenticateMcpRequest(req);
+  if (!auth) {
+    return NextResponse.json(
+      {
+        error: {
+          code: "UNAUTHORIZED",
+          message:
+            "Sign in (Supabase account) or use an account-issued agent key.",
+        },
+      },
+      { status: 401 },
+    );
+  }
+
+  const declaredLength = Number(req.headers.get("content-length") ?? "0");
+  if (Number.isFinite(declaredLength) && declaredLength > MAX_MCP_BYTES) {
+    return NextResponse.json({ jsonrpc: "2.0", id: null, error: { code: -32600, message: "Request body too large" } }, { status: 413 });
+  }
+  let raw: string;
+  try {
+    raw = await req.text();
+  } catch {
+    return NextResponse.json({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } }, { status: 400 });
+  }
+  if (Buffer.byteLength(raw) > MAX_MCP_BYTES) {
+    return NextResponse.json({ jsonrpc: "2.0", id: null, error: { code: -32600, message: "Request body too large" } }, { status: 413 });
+  }
+
+  const server = new McpServer(
+    { name: "paper-reader-mcp-remote", version: "0.3.3" },
+    { capabilities: { tools: {} } },
+  );
+
+  server.registerTool(
+    "paper_format",
+    {
+      title: "Get the Paper Reader publish format",
+      description: "Start every BYOM paper here: returns the publish JSON Schema and a worked example. Always call this first.",
+      inputSchema: {},
+    },
+    async () => ({
+      content: [{ type: "text" as const, text: formatPaperFormat() }],
+      isError: false,
+    }),
+  );
+
+  server.registerTool(
+    "publish_paper",
+    {
+      title: "Publish a BYOM paper",
+      description: "Publishes your model-extracted arXiv payload to Paper Reader and returns its reader URL. Emit p1…/f1… ids, ordered mathTex, @@K{0}@@ placeholders, verbatim captions, and pdfPage/bbox figures per paper_format; let the server recompute the figure map.",
+      inputSchema: {
+        arxivId: z.string(),
+        title: z.string(),
+        authors: z.array(z.string()),
+        paragraphs: z.array(z.record(z.string(), z.unknown())),
+        figures: z.array(z.record(z.string(), z.unknown())),
+        paraFigureMap: z.record(z.string(), z.array(z.string())).optional(),
+        client: z
+          .object({
+            name: z.string().max(80).optional(),
+            model: z.string().max(120).optional(),
+            skillVersion: z.string().max(40).optional(),
+          })
+          .strict()
+          .optional(),
+      },
+    },
+    async (args) => {
+      const payload: Record<string, unknown> = { ...(args as object) };
+      const outcome = await runPublishCore(payload, auth.publisherId);
+      if (!outcome.ok) {
+        return {
+          content: [
+            {
+              type: "text" as const,
+              text: `Error: ${outcome.error.message}${outcome.error.code ? ` [${outcome.error.code}]` : ""}`,
+            },
+          ],
+          isError: true,
+        };
+      }
+      const { result } = outcome;
+      const text = `${result.url} (expires ${result.expiresAt}${
+        result.deduped ? "; deduped" : ""
+      }${result.libraryUrl ? `; saved to library: ${result.libraryUrl}` : ""})`;
+      return { content: [{ type: "text" as const, text }], isError: false };
+    },
+  );
+
+  server.registerTool(
+    "publish_explanations",
+    {
+      title: "Publish figure explanations for a paper",
+      description: "Attaches plain-English figure glosses to a Paper Reader paper URL, or updates a BYOM handoff's glosses in place. Keep glosses 1-2 sentences, plain text, at most 500 characters; never invent numbers.",
+      inputSchema: {
+        paperUrl: z.string(),
+        explanations: z.record(z.string(), z.string()),
+        client: z
+          .object({
+            name: z.string().max(80).optional(),
+            model: z.string().max(120).optional(),
+            skillVersion: z.string().max(40).optional(),
+          })
+          .strict()
+          .optional(),
+      },
+    },
+    async (args) => {
+      try {
+        const parsed = parsePaperUrl(args.paperUrl);
+        const outcome = await runExplanationsCore(
+          {
+            ...(parsed.slug ? { slug: parsed.slug } : {}),
+            arxivId: parsed.arxivId,
+            explanations: args.explanations,
+            ...(args.client ? { client: args.client } : {}),
+          },
+          { publisherId: auth.publisherId },
+        );
+        if (!outcome.ok) {
+          return {
+            content: [
+              {
+                type: "text" as const,
+                text: `Error: ${outcome.error.message}${outcome.error.code ? ` [${outcome.error.code}]` : ""}`,
+              },
+            ],
+            isError: true,
+          };
+        }
+        const text = `${outcome.result.url} (expires ${outcome.result.expiresAt})`;
+        return { content: [{ type: "text" as const, text }], isError: false };
+      } catch (err) {
+        const message = err instanceof Error ? err.message : "Publish failed";
+        return { content: [{ type: "text" as const, text: `Error: ${message}` }], isError: true };
+      }
+    },
+  );
+
+  const transport = new WebStandardStreamableHTTPServerTransport({
+    sessionIdGenerator: undefined, // stateless
+    enableJsonResponse: true,
+  });
+  await server.connect(transport);
+  return transport.handleRequest(req as Request);
+}
+
+export async function GET(req: NextRequest) {
+  void req;
+  return NextResponse.json({ error: { code: "METHOD_NOT_ALLOWED", message: "Use POST." } }, { status: 405 });
+}
+
+export async function DELETE() {
+  return NextResponse.json({ error: { code: "METHOD_NOT_ALLOWED", message: "Use POST." } }, { status: 405 });
+}

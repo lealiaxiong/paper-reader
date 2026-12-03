@@ -626,9 +626,12 @@ drill has run.
 
 ### M10 — Claude / ChatGPT adapters
 
-**Status: Not yet started.** OpenCode (v1) shipped; this milestone is Open
-Decision 1 (`§13`). Its purpose is packaging, not a contract change — the
-publish contract and server validation already exist.
+**Status: M10a (desktop stdio reuse) shipped; M10b (hosted remote
+connector) implemented — `POST /api/mcp` stateless Streamable HTTP with
+Supabase session/OAuth authentication, same three tools, shared ingest
+core. Claude web / ChatGPT web use it with no long-lived token forwarding;
+desktop surfaces reuse the stdio binary. Web plan-gating (ChatGPT) still
+applies downstream.
 
 **Goal:** Claude and ChatGPT users can BYOM-publish without switching to
 OpenCode, on the same `ReaderPayload` contract.

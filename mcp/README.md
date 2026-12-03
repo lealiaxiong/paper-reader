@@ -37,6 +37,33 @@ export PAPER_READER_TOKEN='your-publisher-token'
 
 Restart OpenCode after adding the MCP configuration.
 
+## Claude Desktop / Claude Code
+
+The same binary works via stdio — no OpenCode needed:
+
+```sh
+npx -y paper-reader-mcp install --claude        # Desktop config + skill
+npx -y paper-reader-mcp install --claude-code   # ./.mcp.json + ./.claude/skills/paper-reader
+export PAPER_READER_TOKEN='your-publisher-token'
+```
+
+Restart Claude afterwards (Desktop ≥ `claude_desktop_config.json` under
+`mcpServers`; Code uses `./.mcp.json`). Override the paths with
+`--claude <path>` / `--claude-code <path>`. Desktop reads the token from the
+config file itself (shell env never reaches it), so set it before installing
+or it lands empty.
+
+## ChatGPT Desktop
+
+```sh
+npx -y paper-reader-mcp install --chatgpt        # ~/.codex/config.toml (TOML merge)
+export PAPER_READER_TOKEN='your-publisher-token'
+```
+
+Restart ChatGPT Desktop afterwards. Also paste the bundled
+`skills/paper-reader/SKILL.md` into your chat's instructions (the desktop
+host has no skills directory to install into).
+
 ## OpenCode configuration
 
 ```json

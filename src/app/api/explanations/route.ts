@@ -1,16 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { createGloss, GlossStorageError } from "@/lib/gloss";
-import {
-  ExplanationsPayloadError,
-  MAX_GLOSS_BYTES,
-  buildExplanationsPayload,
-} from "@/lib/gloss-payload";
-import {
-  getHandoff,
-  HandoffStorageError,
-  SLUG_PATTERN,
-  updateHandoffExplanations,
-} from "@/lib/handoff";
+import { MAX_GLOSS_BYTES } from "@/lib/gloss-payload";
 import { apiError } from "@/lib/http";
 import { isEnabled } from "@/lib/flags";
 import { overDailyQuota } from "@/lib/ratelimit";
@@ -20,15 +9,15 @@ import {
   isPublishConfigured,
 } from "@/lib/publish-auth";
 import { clientIp, publishLimiter } from "@/lib/ratelimit";
+import { runExplanationsCore } from "@/lib/explanations-core";
 import { recordExplanationPublish } from "@/lib/stats";
-import { sourcePath } from "@/lib/sources";
 
 export const maxDuration = 30;
 
 /**
  * BYOM explanations ingest: attach glosses to an existing handoff in place,
- * or create an ephemeral overlay for a deterministic paper. Never writes the
- * shared paper:* cache and never mutates paragraphs or the figure map.
+ * or create an ephemeral overlay for a deterministic paper. Delegates to
+ * the shared explanations core (also used by the hosted MCP).
  */
 export async function POST(req: NextRequest) {
   if (!isEnabled("BYOM_INGEST")) {
@@ -114,117 +103,15 @@ export async function POST(req: NextRequest) {
     return apiError(400, "INVALID_JSON", "The request body is not valid JSON.");
   }
 
-  let built;
-  try {
-    built = buildExplanationsPayload(body);
-  } catch (err) {
-    if (err instanceof ExplanationsPayloadError) {
-      await recordExplanationPublish(false);
-      return apiError(err.status, err.code, err.message, err.details);
+  const outcome = await runExplanationsCore(body, {
+    publisherId: auth?.publisherId ?? "",
+    admin,
+  });
+  if (!outcome.ok) {
+    if (outcome.error.status === 400 && outcome.error.details) {
+      return apiError(outcome.error.status, outcome.error.code, outcome.error.message, outcome.error.details);
     }
-    console.error("Unexpected explanations validation failure:", err);
-    await recordExplanationPublish(false);
-    return apiError(400, "INVALID_SCHEMA", "The explanations could not be validated.");
+    return apiError(outcome.error.status, outcome.error.code, outcome.error.message);
   }
-
-  // Handoff mode: update explanations in place, TTL unchanged.
-  if (built.slug) {
-    if (!SLUG_PATTERN.test(built.slug)) {
-      await recordExplanationPublish(false);
-      return apiError(404, "HANDOFF_NOT_FOUND", "That handoff does not exist.");
-    }
-
-    let record;
-    try {
-      record = await getHandoff(built.slug);
-    } catch (err) {
-      if (err instanceof HandoffStorageError) {
-        await recordExplanationPublish(false);
-        return apiError(503, "STORAGE_UNAVAILABLE", "The handoff could not be read; retry shortly.");
-      }
-      throw err;
-    }
-
-    if (!record) {
-      await recordExplanationPublish(false);
-      return apiError(
-        410,
-        "HANDOFF_EXPIRED",
-        "This handoff has expired. Re-run your agent to generate a new link.",
-      );
-    }
-
-    if (built.arxivId && built.arxivId !== record.arxivId) {
-      await recordExplanationPublish(false);
-      return apiError(
-        422,
-        "INVALID_ARXIV_ID",
-        "The arxivId does not match this handoff.",
-      );
-    }
-
-    if (!admin && auth?.publisherId !== record.publisherId) {
-      await recordExplanationPublish(false);
-      return apiError(403, "FORBIDDEN", "This handoff belongs to another publisher.");
-    }
-
-    try {
-      const updated = await updateHandoffExplanations(
-        built.slug,
-        built.explanations,
-      );
-      if (!updated) {
-        await recordExplanationPublish(false);
-        return apiError(410, "HANDOFF_EXPIRED", "This handoff has expired.");
-      }
-      await recordExplanationPublish(true);
-      return NextResponse.json(
-        {
-          slug: updated.slug,
-          url: `${sourcePath({ source: "arxiv", id: updated.arxivId })}?h=${updated.slug}`,
-          expiresAt: new Date(updated.expiresAt).toISOString(),
-          updated: true,
-        },
-        { status: 200 },
-      );
-    } catch (err) {
-      if (err instanceof HandoffStorageError) {
-        console.error("Handoff update failure:", err);
-        await recordExplanationPublish(false);
-        return apiError(503, "STORAGE_UNAVAILABLE", "The handoff could not be updated; retry shortly.");
-      }
-      throw err;
-    }
-  }
-
-  // Overlay mode: create an ephemeral gloss record for an arxivId.
-  if (!built.arxivId) {
-    await recordExplanationPublish(false);
-    return apiError(400, "INVALID_SCHEMA", "Provide either a handoff slug or an arxivId.");
-  }
-
-  try {
-    const gloss = await createGloss({
-      arxivId: built.arxivId,
-      publisherId: auth!.publisherId,
-      explanations: built.explanations,
-      ...(built.client ? { client: built.client } : {}),
-    });
-    await recordExplanationPublish(true);
-    return NextResponse.json(
-      {
-        slug: gloss.slug,
-        url: `${sourcePath({ source: "arxiv", id: gloss.arxivId })}?e=${gloss.slug}`,
-        expiresAt: new Date(gloss.expiresAt).toISOString(),
-      },
-      { status: 201 },
-    );
-  } catch (err) {
-    if (err instanceof GlossStorageError) {
-      console.error("Gloss storage failure:", err);
-      await recordExplanationPublish(false);
-      return apiError(503, "STORAGE_UNAVAILABLE", "The explanations could not be stored; retry shortly.");
-    }
-    throw err;
-  }
+  return NextResponse.json(outcome.result, { status: outcome.status });
 }

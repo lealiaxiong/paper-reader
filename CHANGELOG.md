@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 While the project is in `0.x`, breaking user-facing changes may ship in a minor
 release.
 
+## [0.9.0] - 2026-12-01
+
+### Added
+
+- Claude / ChatGPT adapters (M10): `paper-reader-mcp install --claude` /
+  `--claude-code` / `--chatgpt` wire local stdio servers into each desktop
+  host (JSON merges for Claude, TOML merge for ChatGPT, shared skill copy),
+  and a hosted remote connector at `POST /api/mcp` — stateless Streamable
+  HTTP authenticated by Supabase session/OAuth, running the same ingest
+  core as `POST /api/publish` (no long-lived token forwarded for remote
+  callers). Tool descriptions now carry the BYOM workflow ("always call
+  `paper_format` first") so a bare connector mount is self-instructing.
+
 ## [0.8.0] - 2026-11-30
 
 ### Added
@@ -204,6 +217,7 @@ updated, tests pass, and the production deployment is verified. Each release
 gets an annotated git tag (`vX.Y.Z`) and a GitHub Release with concise release
 notes; the changelog remains the complete record.
 
+[0.9.0]: https://github.com/lealiaxiong/paper-reader/releases/tag/v0.9.0
 [0.8.0]: https://github.com/lealiaxiong/paper-reader/releases/tag/v0.8.0
 [0.7.1]: https://github.com/lealiaxiong/paper-reader/releases/tag/v0.7.1
 [0.7.0]: https://github.com/lealiaxiong/paper-reader/releases/tag/v0.7.0

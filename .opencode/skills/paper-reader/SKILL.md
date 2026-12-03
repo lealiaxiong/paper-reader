@@ -35,19 +35,21 @@ their confirmation before saving.
 
 ## Native PDF reading
 
-Use the `read` tool with the user's PDF path. Ask for vision when the attached pages need figures or equations; do not paste PDF bytes into a prompt.
+Attach the PDF natively (vision-capable hosts attach pages directly) or ask
+for vision when the attached pages need figures or equations; do not paste
+PDF bytes into a prompt. Rasterization below is the fallback for hosts that
+cannot take PDFs natively.
 
 ## Rasterization
 
-When native PDF reading is unavailable, run:
+When native PDF reading is unavailable, run the bundled script inside this
+skill directory (the `scripts/crop-figures.mjs` next to this file):
 
 ```sh
-node ~/.opencode/skills/paper-reader/scripts/crop-figures.mjs <paper.pdf> <output-dir>
+node <skill-dir>/scripts/crop-figures.mjs <paper.pdf> <output-dir>
 ```
 
-If you installed the skill somewhere else, use that directory instead.
-
-The script tries `pdftoppm`, then `mutool`, then `pdfimages`. It writes one PNG per page and a JSON manifest with normalized page rectangles. Read those PNGs with `read`, then publish page/bbox data. Rasters never leave the machine.
+The script tries `pdftoppm`, then `mutool`, then `pdfimages`. It writes one PNG per page and a JSON manifest with normalized page rectangles. Read those PNGs with your native tool, then publish page/bbox data. Rasters never leave the machine.
 
 ## Results
 

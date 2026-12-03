@@ -58,6 +58,37 @@ export function authenticatePublisher(req: NextRequest): PublisherAuth | null {
 }
 
 /**
+ * Verify a Supabase Auth access token (session/JWT) to a user identity.
+ * Used by the hosted MCP connector (M10b): remote callers authenticate with
+ * their OAuth/session JWT, never with a long-lived publisher token.
+ */
+export async function authenticateSupabaseJwt(
+  token: string,
+): Promise<PublisherAuth | null> {
+  if (!isAuthConfiguredSafe()) return null;
+  try {
+    const { createClient } = await import("@supabase/supabase-js");
+    const client = createClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL as string,
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY as string,
+      { auth: { persistSession: false, autoRefreshToken: false } },
+    );
+    const { data } = await client.auth.getUser(token);
+    if (!data.user) return null;
+    return { token, publisherId: `user:${data.user.id}` };
+  } catch {
+    return null;
+  }
+}
+
+function isAuthConfiguredSafe(): boolean {
+  return Boolean(
+    process.env.NEXT_PUBLIC_SUPABASE_URL &&
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+  );
+}
+
+/**
  * Like authenticatePublisher, but also honors account-issued API tokens.
  * Returns the same shape so rate-limit/ownership logic is shared; the
  * publisherId is the user's identity. Falls back to the synchronous
@@ -70,16 +101,28 @@ export async function authenticatePublisherWithAccounts(
   const direct = authenticatePublisher(req);
   if (direct) return direct;
   const token = bearerToken(req);
-  if (!token || !token.startsWith("pr_")) return null;
-  try {
-    const { verifyApiToken } = await import("./api-tokens");
-    const verified = await verifyApiToken(token);
-    if (!verified) return null;
-    return { token, publisherId: `user:${verified.userId}` };
-  } catch (err) {
-    console.warn("[publish-auth] verifyApiToken threw:", err);
-    return null;
+  if (token?.startsWith("pr_")) {
+    try {
+      const { verifyApiToken } = await import("./api-tokens");
+      const verified = await verifyApiToken(token);
+      if (verified) {
+        return { token, publisherId: `user:${verified.userId}` };
+      }
+    } catch {
+      return null;
+    }
   }
+  // Supabase session/JWT (hosted MCP + web connectors, M10b).
+  if (token) {
+    const jwtAuth = await authenticateSupabaseJwt(token);
+    if (jwtAuth) return jwtAuth;
+  }
+  const { getCurrentUser } = await import("./supabase");
+  const user = await getCurrentUser();
+  if (user) {
+    return { token: token ?? "", publisherId: `user:${user.id}` };
+  }
+  return null;
 }
 
 /** Admin token for takedowns. Never a publisher identity. */
