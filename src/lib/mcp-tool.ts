@@ -10,7 +10,7 @@ import { formatPaperFormat as formatFromTools } from "../../mcp/src/publish";
 import { parsePaperUrl as parseFromTools } from "../../mcp/src/publish";
 
 export function formatPaperFormat(): string {
-  return formatFromTools();
+  return formatFromTools({ surface: "remote" });
 }
 
 export function parsePaperUrl(paperUrl: string): {

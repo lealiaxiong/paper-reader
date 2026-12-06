@@ -48,5 +48,7 @@ describe("hosted MCP route (authenticated)", () => {
       result?: { content?: { text?: string }[] };
     };
     expect(body.result?.content?.[0]?.text).toContain("Paper Reader publish payload");
+    expect(body.result?.content?.[0]?.text).not.toContain("~/Documents/paper-reader/payloads");
+    expect(body.result?.content?.[0]?.text).toContain("Call publish_paper immediately");
   });
 });

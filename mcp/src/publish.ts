@@ -1,4 +1,4 @@
-export const INSTRUCTIONS = `Return a JSON Schema describing the Paper Reader publish payload and a compact worked example.
+const INSTRUCTIONS_HEAD = `Return a JSON Schema describing the Paper Reader publish payload and a compact worked example.
 
 The payload is an object with:
 {
@@ -30,9 +30,14 @@ Rules:
 - Captions are verbatim. Never invent numbers.
 - Every figure has either tableHtml or a 1-based pdfPage, optionally a normalized bbox [x, y, width, height] in [0, 1].
 - imageUrl/imageUrls/panelRows are not accepted in v1.
-- The server recomputes paraFigureMap; include it only to fill gaps.
-- Before publishing, ask the user where to save the payload as a JSON file. The suggested default is ~/Documents/paper-reader/payloads/paper-reader-<arxivId>.json; use the user-approved location and do not save it in the Paper Reader repository unless requested. On expiry, re-send that saved payload instead of extracting the PDF again.
-- A publish is accepted only for PDF-only arXiv papers. If arXiv HTML or ar5iv exists, use the normal reader instead.`;
+- The server recomputes paraFigureMap; include it only to fill gaps.`;
+
+const LOCAL_SAVE_BULLET = `- Before publishing, ask the user where to save the payload as a JSON file. The suggested default is ~/Documents/paper-reader/payloads/paper-reader-<arxivId>.json; use the user-approved location and do not save it in the Paper Reader repository unless requested. On expiry, re-send that saved payload instead of extracting the PDF again.`;
+const REMOTE_SAVE_BULLET = `- Call publish_paper immediately with the payload. Do not ask the user for a file location and do not save JSON to disk — remote connectors have no filesystem.`;
+const INSTRUCTIONS_TAIL = `- A publish is accepted only for PDF-only arXiv papers. If arXiv HTML or ar5iv exists, use the normal reader instead.`;
+
+export const INSTRUCTIONS = `${INSTRUCTIONS_HEAD}\n${LOCAL_SAVE_BULLET}\n${INSTRUCTIONS_TAIL}`;
+export const REMOTE_INSTRUCTIONS = `${INSTRUCTIONS_HEAD}\n${REMOTE_SAVE_BULLET}\n${INSTRUCTIONS_TAIL}`;
 
 export const EXAMPLE: Record<string, unknown> = {
   arxivId: "2401.01234",
@@ -245,9 +250,9 @@ export async function publishPaper(
   return result;
 }
 
-export function formatPaperFormat(): string {
+export function formatPaperFormat(options?: { surface?: "local" | "remote" }): string {
   return [
-    INSTRUCTIONS,
+    options?.surface === "remote" ? REMOTE_INSTRUCTIONS : INSTRUCTIONS,
     "",
     "JSON Schema:",
     JSON.stringify(SCHEMA, null, 2),

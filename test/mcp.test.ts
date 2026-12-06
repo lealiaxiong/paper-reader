@@ -87,6 +87,7 @@ describe("paper format", () => {
     expect(text).toContain('"pattern": "^\\\\d{4}\\\\.\\\\d{4,5}$"');
     expect(text).toContain("@@K0@@");
     expect(text).toContain("imageUrl/imageUrls/panelRows are not accepted in v1");
+    expect(text).toContain("~/Documents/paper-reader/payloads");
     expect(SCHEMA).toEqual(
       expect.objectContaining({
         type: "object",
@@ -95,6 +96,15 @@ describe("paper format", () => {
     expect(EXAMPLE).toEqual(
       expect.objectContaining({ arxivId: "2401.01234" }),
     );
+  });
+
+  it("splits local vs remote instructions", () => {
+    const local = formatPaperFormat();
+    const remote = formatPaperFormat({ surface: "remote" });
+    expect(local).toContain("~/Documents/paper-reader/payloads");
+    expect(remote).not.toContain("~/Documents/paper-reader/payloads");
+    expect(remote).toContain("Call publish_paper immediately");
+    expect(remote).toContain("arxivId");
   });
 });
 
