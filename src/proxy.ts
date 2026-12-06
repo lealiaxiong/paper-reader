@@ -15,7 +15,7 @@ function readRouteSegments(pathname: string): string[] | null {
 export async function proxy(request: NextRequest) {
   // Refresh the Supabase session on account/API routes; anonymous reading
   // never requires it (env-gated inside the helper).
-  if (request.nextUrl.pathname.startsWith("/account") || request.nextUrl.pathname.startsWith("/api/history") || request.nextUrl.pathname.startsWith("/api/account") || request.nextUrl.pathname.startsWith("/api/tokens") || request.nextUrl.pathname.startsWith("/auth/")) {
+  if (request.nextUrl.pathname.startsWith("/account") || request.nextUrl.pathname.startsWith("/api/history") || request.nextUrl.pathname.startsWith("/api/account") || request.nextUrl.pathname.startsWith("/api/tokens") || request.nextUrl.pathname.startsWith("/auth/") || request.nextUrl.pathname.startsWith("/oauth/")) {
     try {
       const { updateSession } = await import("@/lib/supabase");
       return await updateSession(request);
@@ -45,5 +45,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/read/:path*", "/account/:path*", "/auth/:path*", "/api/history", "/api/account", "/api/tokens"],
+  matcher: ["/read/:path*", "/account/:path*", "/auth/:path*", "/oauth/:path*", "/api/history", "/api/account", "/api/tokens"],
 };

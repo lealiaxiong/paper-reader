@@ -3,6 +3,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { z } from "zod";
 import { authenticateMcpRequest } from "@/lib/mcp-bridge";
+import { wwwAuthenticateChallenge } from "@/lib/resource-metadata";
 import { runPublishCore } from "@/lib/publish-core";
 import { runExplanationsCore } from "@/lib/explanations-core";
 import { formatPaperFormat, parsePaperUrl } from "@/lib/mcp-tool";
@@ -12,25 +13,40 @@ export const maxDuration = 30;
 const MAX_MCP_BYTES = 128 * 1024;
 
 /**
- * Hosted (remote) MCP endpoint for Claude/ChatGPT web (M10b). Stateless
+ * Hosted (remote) MCP endpoint for Claude/ChatGPT web (M10b/M10c). Stateless
  * Streamable HTTP: one POST per request, no server-held session. Identity
- * is the caller's Supabase access token or session cookie — never a
- * long-lived publisher token. Tools run the same ingest cores and auth as
- * POST /api/publish + POST /api/explanations (in-process, one trust
- * boundary, identical rate limits/quotas).
+ * is the caller's Supabase access token, session cookie, or account-issued
+ * agent key — never an operator publisher token. Tools run the same ingest
+ * cores and auth as POST /api/publish + POST /api/explanations (in-process,
+ * one trust boundary, identical rate limits/quotas).
+ *
+ * Unauthenticated responses carry `WWW-Authenticate` with
+ * `resource_metadata` (RFC 9728) so MCP clients can discover the OAuth
+ * authorization server instead of failing silently.
  */
 export async function POST(req: NextRequest) {
   const auth = await authenticateMcpRequest(req);
   if (!auth) {
+    const hasBearer = Boolean(
+      (req.headers.get("authorization") ?? "").trim().length > 0,
+    );
     return NextResponse.json(
       {
         error: {
           code: "UNAUTHORIZED",
           message:
-            "Sign in (Supabase account) or use an account-issued agent key.",
+            "Sign in with your Paper Reader account (OAuth) or use an account-issued agent key.",
         },
       },
-      { status: 401 },
+      {
+        status: 401,
+        headers: {
+          "WWW-Authenticate": wwwAuthenticateChallenge(
+            req.nextUrl.origin,
+            hasBearer,
+          ),
+        },
+      },
     );
   }
 

@@ -629,9 +629,12 @@ drill has run.
 **Status: M10a (desktop stdio reuse) shipped; M10b (hosted remote
 connector) implemented — `POST /api/mcp` stateless Streamable HTTP with
 Supabase session/OAuth authentication, same three tools, shared ingest
-core. Claude web / ChatGPT web use it with no long-lived token forwarding;
-desktop surfaces reuse the stdio binary. Web plan-gating (ChatGPT) still
-applies downstream.
+core. Desktop surfaces reuse the stdio binary. The remote endpoint is not
+yet reachable by standard web connectors: it has no protected-resource
+metadata, no `WWW-Authenticate` challenge, and no consent UI, so Claude web
+cannot complete OAuth discovery and `pr_` keys are rejected. M10c below
+closes that gap for Claude web only. Web plan-gating (ChatGPT) still applies
+downstream.
 
 **Goal:** Claude and ChatGPT users can BYOM-publish without switching to
 OpenCode, on the same `ReaderPayload` contract.
@@ -654,6 +657,44 @@ session identity gates the remote connector.
 
 **Risks:** provider-specific upload/attachment limits on web surfaces;
 Connector review/app-approval latency; session/OAuth token expiry mid-run.
+
+#### M10c — Claude web OAuth 2.1 (planned)
+
+**Status: in progress (Dec 2026).** Phase 0 passed (Claude fetched an arXiv
+PDF with no upload); Phase 1 (PRM + `WWW-Authenticate` + `pr_` fallback) and
+the Phase 2 consent UI + callback `next` + redirect-host gate + revoke UI
+are implemented and verified locally (tests, build, and live smoke).
+Remaining: Supabase dashboard OAuth 2.1 + DCR enablement and Claude web
+end-to-end. Scope is Claude web only, on Supabase Free. Plan, spike gate,
+estimates, and security notes live in
+[`docs/claude-web-oauth.md`](docs/claude-web-oauth.md).
+
+**Goal:** a GitHub-backed Claude web user adds `…/api/mcp` as a custom
+connector, signs in through Supabase OAuth 2.1, consents, and publishes an
+arXiv paper without a terminal, `PUBLISH_TOKENS`, an Anthropic API key, or a
+manual PDF upload.
+
+**Tasks:**
+- **Phase 0 (done Dec 2026):** ✅ 0a passed — Claude fetched
+  `https://arxiv.org/pdf/2609.27036v1` with no upload and answered from
+  Table 1. No-upload web flow is viable; `resource_link`/page-image
+  fallbacks are not needed.
+- **Phase 1:** serve RFC 9728 protected-resource metadata at the root and
+  path forms, add the `WWW-Authenticate` challenge to `/api/mcp` 401s, and fix
+  the misleading “agent key” message (or accept `pr_` keys as a spike aid).
+- **Phase 2:** enable Supabase OAuth 2.1 + DCR (Free plan), add
+  `/oauth/consent`, and preserve `authorization_id` through GitHub sign-in.
+- **Phase 3:** verify Supabase OAuth JWTs on `/api/mcp`, run Claude web end to
+  end with a PDF-only paper, and add tests/docs/revocation notes.
+
+**Acceptance criteria:** the flow in `docs/claude-web-oauth.md` works in a real
+Claude web connector; publisher identity is the Supabase user; stdio and
+`pr_` ingest paths are unchanged.
+
+**Risks:** Fetched-PDF → verified-schema E2E on the connector is still to be
+proven end to end; Supabase OAuth 2.1 is beta and issuer/discovery mismatches
+fail silently; the Supabase JWT is broader than a `pr_` key (no RFC 8707
+resource binding).
 
 ## 10. Cache and ephemeral handoff
 

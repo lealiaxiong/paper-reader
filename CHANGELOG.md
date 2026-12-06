@@ -7,6 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 While the project is in `0.x`, breaking user-facing changes may ship in a minor
 release.
 
+## [0.10.0] - 2026-12-05
+
+### Added
+
+- Claude web OAuth discovery (M10c): RFC 9728 protected-resource metadata at
+  `/.well-known/oauth-protected-resource` (root and path forms),
+  `WWW-Authenticate` challenges on `POST /api/mcp` 401s, and a consent page
+  at `/oauth/consent` backed by Supabase OAuth 2.1, with GitHub sign-in and a
+  validated return to consent. The MCP document advertises the Supabase
+  issuer (`…/auth/v1`) so standard MCP clients complete DCR + PKCE without
+  a publisher token or provider API key. Phase 0 verified: Claude fetches
+  the arXiv PDF with no manual upload.
+- Consent redirect allowlist: the consent page only authorizes redirect
+  URIs on allowed hosts (default `claude.ai`/`claude.com`, overridable via
+  `NEXT_PUBLIC_OAUTH_ALLOWED_REDIRECT_HOSTS`; loopback always allowed) and
+  blocks unrecognized hosts before any grant is issued.
+- **Connected apps** in `/account`: OAuth grants listed via `listGrants`
+  and revoked via `revokeGrant`, so users can cut off a connected app at any
+  time.
+- Account-issued `pr_` agent keys are now accepted on `POST /api/mcp` as a
+  fallback alongside Supabase JWTs and session cookies; operator
+  `PUBLISH_TOKENS` remain rejected.
+
 ## [0.9.0] - 2026-12-01
 
 ### Added
@@ -217,6 +240,7 @@ updated, tests pass, and the production deployment is verified. Each release
 gets an annotated git tag (`vX.Y.Z`) and a GitHub Release with concise release
 notes; the changelog remains the complete record.
 
+[0.10.0]: https://github.com/lealiaxiong/paper-reader/releases/tag/v0.10.0
 [0.9.0]: https://github.com/lealiaxiong/paper-reader/releases/tag/v0.9.0
 [0.8.0]: https://github.com/lealiaxiong/paper-reader/releases/tag/v0.8.0
 [0.7.1]: https://github.com/lealiaxiong/paper-reader/releases/tag/v0.7.1

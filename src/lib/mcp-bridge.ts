@@ -2,11 +2,11 @@ import { createServerClient, parseCookieHeader } from "@supabase/ssr";
 import { isAuthConfigured } from "./supabase";
 
 /**
- * Hosted (remote) MCP authentication (M10b). Remote ChatGPT/Claude web
- * connectors pass identity either as a Bearer Supabase Auth access token
- * (from OAuth) or via session cookies. Long-lived publisher tokens
- * (`pr_…`) and operator tokens continue to work for the stdio clients —
- * they never need to cross the remote path.
+ * Hosted (remote) MCP authentication (M10b/M10c). Remote connectors pass
+ * identity as a Bearer Supabase Auth access token (from OAuth), session cookies,
+ * or — as a spike aid and fallback — an account-issued `pr_…` agent key.
+ * Operator `PUBLISH_TOKENS` are never accepted here: they identify a deploy
+ * operator, not a user, and must not gain a user-scoped publisher identity.
  */
 
 export function cookieAuthCookies(cookieHeader: string): { name: string; value: string }[] {
@@ -35,8 +35,21 @@ export async function authenticateMcpRequest(
     if (data.user) {
       return { userId: data.user.id, publisherId: `user:${data.user.id}` };
     }
-    // Bearer that isn't a valid JWT (e.g. an account-issued pr_ key) falls
-    // through to the ingest routes, which know how to verify it.
+    // Account-issued agent keys (M10c fallback / spike aid): a Bearer that
+    // is not a Supabase JWT may be a `pr_…` key. Verify it the same way the
+    // ingest routes do. Anything else (notably operator PUBLISH_TOKENS)
+    // falls through to the cookie check and is rejected.
+    if (bearer.startsWith("pr_")) {
+      try {
+        const { verifyApiToken } = await import("./api-tokens");
+        const verified = await verifyApiToken(bearer);
+        if (verified) {
+          return { userId: verified.userId, publisherId: `user:${verified.userId}` };
+        }
+      } catch {
+        return null;
+      }
+    }
   }
 
   const cookies = cookieAuthCookies(request.headers.get("cookie") ?? "");

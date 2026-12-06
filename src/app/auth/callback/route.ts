@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 
-/** Email magic-link callback: exchange the code, then route home. */
+/** Email magic-link callback: exchange the code, then route home (or back to consent). */
 export async function GET(req: Request) {
   const url = new URL(req.url);
   const code = url.searchParams.get("code");
@@ -27,5 +27,7 @@ export async function GET(req: Request) {
   if (code) {
     await supabase.auth.exchangeCodeForSession(code);
   }
-  return NextResponse.redirect(`${origin}/account`);
+  const { resolveCallbackNext } = await import("@/lib/oauth-redirect");
+  const next = resolveCallbackNext(url.searchParams.get("next"));
+  return NextResponse.redirect(`${origin}${next}`);
 }

@@ -5,6 +5,12 @@ import { useRouter } from "next/navigation";
 import { createBrowserClient } from "@supabase/ssr";
 import Link from "next/link";
 
+type OAuthGrantView = {
+  client: { id: string; name: string; uri: string; logo_uri: string };
+  scopes: string[];
+  granted_at: string;
+};
+
 export default function AccountPage() {
   const router = useRouter();
   const [sending, setSending] = useState(false);
@@ -15,6 +21,9 @@ export default function AccountPage() {
   >([]);
   const [plainToken, setPlainToken] = useState<string | null>(null);
   const [label, setLabel] = useState("");
+  const [grants, setGrants] = useState<OAuthGrantView[]>([]);
+  const [grantsError, setGrantsError] = useState<string | null>(null);
+  const [revokingId, setRevokingId] = useState<string | null>(null);
 
   useEffect(() => {
     (async () => {
@@ -23,6 +32,7 @@ export default function AccountPage() {
       const body = (await res.json()) as { email?: string };
       setUserEmail(body.email ?? null);
       loadTokens();
+      loadGrants();
     })();
   }, []);
 
@@ -33,6 +43,39 @@ export default function AccountPage() {
         tokens: { id: string; token_prefix: string; label: string; created_at: string }[];
       };
       setTokens(body.tokens ?? []);
+    }
+  }
+
+  async function loadGrants() {
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    if (!url || !anonKey) return;
+    const supabase = createBrowserClient(url, anonKey);
+    const { data, error: err } = await supabase.auth.oauth.listGrants();
+    if (err) {
+      setGrantsError(err.message);
+      setGrants([]);
+      return;
+    }
+    setGrantsError(null);
+    setGrants((data ?? []) as OAuthGrantView[]);
+  }
+
+  async function revokeGrant(clientId: string) {
+    setRevokingId(clientId);
+    setGrantsError(null);
+    try {
+      const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+      const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+      if (!url || !anonKey) throw new Error("Accounts are not configured on this deployment yet.");
+      const supabase = createBrowserClient(url, anonKey);
+      const { error: err } = await supabase.auth.oauth.revokeGrant({ clientId });
+      if (err) throw err;
+      await loadGrants();
+    } catch (err) {
+      setGrantsError(err instanceof Error ? err.message : "Could not revoke the connection.");
+    } finally {
+      setRevokingId(null);
     }
   }
 
@@ -169,6 +212,38 @@ export default function AccountPage() {
                   </span>
                   <button type="button" onClick={() => revokeToken(t.id)} className="text-xs text-accent underline">
                     Revoke
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          <section className="mt-6 rounded-xl border border-border bg-surface p-5">
+            <h2 className="font-sans text-base font-semibold">Connected apps</h2>
+            <p className="mt-1 text-sm text-muted">
+              Apps you authorized through sign-in, such as Claude web. Revoking stops their access to Paper Reader on
+              your behalf.
+            </p>
+            {grantsError && <p className="mt-3 text-xs text-muted">{grantsError}</p>}
+            {!grantsError && grants.length === 0 && (
+              <p className="mt-3 text-sm text-muted">No connected apps yet. Connect Paper Reader to Claude web and it will appear here.</p>
+            )}
+            <ul className="mt-4 space-y-3">
+              {grants.map((g) => (
+                <li key={g.client.id} className="flex items-center justify-between gap-3 text-sm">
+                  <span>
+                    <span className="font-medium">{g.client.name || "Connected app"}</span>
+                    <span className="block text-xs text-subtle">
+                      {g.scopes.join(" ") || "—"} · {new Date(g.granted_at).toLocaleDateString()}
+                    </span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => revokeGrant(g.client.id)}
+                    disabled={revokingId === g.client.id}
+                    className="shrink-0 text-xs text-accent underline disabled:opacity-50"
+                  >
+                    {revokingId === g.client.id ? "Revoking…" : "Revoke"}
                   </button>
                 </li>
               ))}
