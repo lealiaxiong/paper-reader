@@ -181,7 +181,15 @@ export async function POST(req: NextRequest) {
     enableJsonResponse: true,
   });
   await server.connect(transport);
-  return transport.handleRequest(req as Request);
+  // `raw` was already read above for the size check; the SDK transport reads
+  // the live body stream itself, so hand it a fresh Request with the bytes
+  // instead of the consumed one (otherwise initialize fails to parse).
+  const forwarded = new Request(req.url, {
+    method: req.method,
+    headers: req.headers,
+    body: raw,
+  });
+  return transport.handleRequest(forwarded);
 }
 
 export async function GET(req: NextRequest) {

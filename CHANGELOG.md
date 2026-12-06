@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 While the project is in `0.x`, breaking user-facing changes may ship in a minor
 release.
 
+## [0.10.1] - 2026-12-05
+
+### Fixed
+
+- Hosted MCP now succeeds after authorization: the already-read request body
+  is forwarded to the MCP transport in a fresh `Request` instead of the
+  consumed one, so `initialize` and `tools/list` no longer fail with
+  `400 Parse error`. Claude web connectors can now complete the
+  connect → `paper_format` → `publish_paper` flow after OAuth consent.
+
 ## [0.10.0] - 2026-12-05
 
 ### Added
@@ -240,6 +250,7 @@ updated, tests pass, and the production deployment is verified. Each release
 gets an annotated git tag (`vX.Y.Z`) and a GitHub Release with concise release
 notes; the changelog remains the complete record.
 
+[0.10.1]: https://github.com/lealiaxiong/paper-reader/releases/tag/v0.10.1
 [0.10.0]: https://github.com/lealiaxiong/paper-reader/releases/tag/v0.10.0
 [0.9.0]: https://github.com/lealiaxiong/paper-reader/releases/tag/v0.9.0
 [0.8.0]: https://github.com/lealiaxiong/paper-reader/releases/tag/v0.8.0
