@@ -10,7 +10,10 @@ import { formatPaperFormat, parsePaperUrl } from "@/lib/mcp-tool";
 
 export const maxDuration = 30;
 
-const MAX_MCP_BYTES = 128 * 1024;
+// Match the ingest limit (MAX_PAYLOAD_BYTES on /api/publish). The JSON-RPC
+// wrapper adds little overhead, so a full paper with text+html duplicated
+// fits. Authenticated-only: the size check runs after identity is known.
+const MAX_MCP_BYTES = 2 * 1024 * 1024;
 
 /**
  * Hosted (remote) MCP endpoint for Claude/ChatGPT web (M10b/M10c). Stateless

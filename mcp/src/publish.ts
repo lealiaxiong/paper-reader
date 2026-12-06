@@ -30,7 +30,8 @@ Rules:
 - Captions are verbatim. Never invent numbers.
 - Every figure has either tableHtml or a 1-based pdfPage, optionally a normalized bbox [x, y, width, height] in [0, 1].
 - imageUrl/imageUrls/panelRows are not accepted in v1.
-- The server recomputes paraFigureMap; include it only to fill gaps.`;
+- The server recomputes paraFigureMap; include it only to fill gaps.
+- Payload budget is 2 MB. For long papers, set html to "" for plain paragraphs (the server falls back to text) instead of duplicating text in html.`;
 
 const LOCAL_SAVE_BULLET = `- Before publishing, ask the user where to save the payload as a JSON file. The suggested default is ~/Documents/paper-reader/payloads/paper-reader-<arxivId>.json; use the user-approved location and do not save it in the Paper Reader repository unless requested. On expiry, re-send that saved payload instead of extracting the PDF again.`;
 const REMOTE_SAVE_BULLET = `- Call publish_paper immediately with the payload. Do not ask the user for a file location and do not save JSON to disk — remote connectors have no filesystem.`;

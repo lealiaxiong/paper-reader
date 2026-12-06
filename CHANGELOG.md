@@ -15,6 +15,9 @@ release.
   connectors: the hosted MCP now serves a remote variant that instructs an
   immediate `publish_paper` call, while stdio/OpenCode keep the local
   file-save flow.
+- Hosted MCP payload limit raised from 128KB to 2MB (matching ingest), so
+  full papers with text+html duplicated fit. `paper_format` now documents
+  the 2MB budget and the `html: ""` fallback for plain paragraphs.
 
 ## [0.10.1] - 2026-12-05
 
