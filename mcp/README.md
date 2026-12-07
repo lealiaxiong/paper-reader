@@ -103,6 +103,8 @@ PUBLISH_TOKENS='your-publisher-token' npm run dev
 `pdfPage`/`bbox` figure crops) and only needs the hosted deployment's
 `POST /api/publish` contract. The 0.3.x line adds `publish_explanations`
 (`POST /api/explanations`, “In short” note overlays `?e=`) against the same contract.
+The 0.4.x line adds `find_library_paper` and in-place “In short” updates for
+durable `?d=` library links.
 Payload evolution stays additive: a newer tools
 release keeps working against an older hosted deployment, and the app rejects
 unknown fields rather than silently accepting schema drift.
