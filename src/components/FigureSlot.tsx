@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReaderPayload, Figure } from "@/lib/types";
 import FigureCard from "./FigureCard";
 import { explanationNote } from "./FigureExplanation";
+import Pill from "./Pill";
 
 type Props = {
   data: ReaderPayload;
@@ -130,9 +131,12 @@ export default function FigureSlot({ data, activeParaId, activeFigureIds }: Prop
     ? current.caption || "Figure cited by this paragraph"
     : "Browse all figures and tables";
   const hasExplanations = data.figures.some((figure) => !!figure.explanation);
-  // See FigureSidebar: the top pill already credits gloss notes.
-  const hideRailNote =
-    data.provenance !== "byom" && data.explanationSource === "byom";
+  const hasAgentNotes =
+    data.explanationSource === "byom" && hasExplanations;
+  const noteAuthorLabel =
+    data.explanationClient?.model ||
+    data.explanationClient?.name ||
+    "your model";
 
   return (
     <div
@@ -166,10 +170,20 @@ export default function FigureSlot({ data, activeParaId, activeFigureIds }: Prop
               )}
             </div>
           </div>
-          {hasExplanations && !hideRailNote && (
-            <p className="px-4 pt-1 font-sans text-[11px] leading-tight text-subtle">
-              {explanationNote(data.explanationSource)}
-            </p>
+          {hasAgentNotes ? (
+            <div className="px-4 pt-1.5">
+              <Pill
+                title={`“In short” figure notes provided by ${noteAuthorLabel}`}
+              >
+                Notes by {noteAuthorLabel}
+              </Pill>
+            </div>
+          ) : (
+            hasExplanations && (
+              <p className="px-4 pt-1 font-sans text-[11px] leading-tight text-subtle">
+                {explanationNote(data.explanationSource)}
+              </p>
+            )
           )}
           {/* Height is capped to the viewport so a tall image + long
               caption can never push the sheet past the screen. Cards

@@ -68,11 +68,6 @@ export default function ReaderView({ source, sourceId, handoffSlug, glossSlug, l
   const [data, setData] = useState<ReaderPayload | null>(null);
   const [handoffExpiresAt, setHandoffExpiresAt] = useState<string | null>(null);
   const [handoffCreatedAt, setHandoffCreatedAt] = useState<string | null>(null);
-  const [glossClient, setGlossClient] = useState<{
-    name?: string;
-    model?: string;
-    skillVersion?: string;
-  } | null>(null);
   const [glossExpiresAt, setGlossExpiresAt] = useState<string | null>(null);
   const [libraryOwned, setLibraryOwned] = useState(false);
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
@@ -214,13 +209,15 @@ export default function ReaderView({ source, sourceId, handoffSlug, glossSlug, l
               if (glossJson.arxivId === sourceId && glossJson.expiresAt) {
                 setGlossExpiresAt(glossJson.expiresAt);
               }
-              if (glossJson.client) setGlossClient(glossJson.client);
               if (
                 glossJson.arxivId === sourceId &&
                 glossJson.explanations &&
                 Object.keys(glossJson.explanations).length > 0
               ) {
                 rendered = mergeGlosses(rendered, glossJson.explanations);
+                if (glossJson.client) {
+                  rendered = { ...rendered, explanationClient: glossJson.client };
+                }
                 if (!handoffSlug) writeGlossMirror(sourceId, glossJson.explanations);
               }
             } else if (!handoffSlug) {
@@ -425,7 +422,6 @@ export default function ReaderView({ source, sourceId, handoffSlug, glossSlug, l
         handoffExpiresAt={handoffExpiresAt}
         handoffCreatedAt={handoffCreatedAt}
         client={handoffClient}
-        glossClient={glossClient}
         library={Boolean(librarySlug)}
         libraryOwned={libraryOwned}
         signedIn={signedIn}

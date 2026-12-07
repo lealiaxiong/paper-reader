@@ -101,7 +101,11 @@ export async function runExplanationsCore(
       return { ok: false, error: { status: 403, code: "FORBIDDEN", message: "This handoff belongs to another publisher." } };
     }
     try {
-      const updated = await updateHandoffExplanations(built.slug, built.explanations);
+      const updated = await updateHandoffExplanations(
+        built.slug,
+        built.explanations,
+        built.client,
+      );
       if (!updated) {
         await recordExplanationPublish(false);
         return { ok: false, error: { status: 410, code: "HANDOFF_EXPIRED", message: "This handoff has expired." } };
@@ -148,6 +152,7 @@ export async function runExplanationsCore(
     const updated = await updateByomEntryExplanations(
       built.librarySlug,
       built.explanations,
+      built.client,
     );
     if (!updated) {
       await recordExplanationPublish(false);

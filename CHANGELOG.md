@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 While the project is in `0.x`, breaking user-facing changes may ship in a minor
 release.
 
+## [0.11.1] - 2026-12-06
+
+### Changed
+
+- Agent Assist papers with “In short” notes now show a “Notes by …” pill at
+  the top of the Figures column, next to the figure list, naming the notes’
+  author. The top “Parsed by” pill now opens a details popover instead of
+  packing lifecycle details into its tooltip.
+
 ## [0.11.0] - 2026-12-06
 
 ### Added
@@ -301,6 +310,7 @@ updated, tests pass, and the production deployment is verified. Each release
 gets an annotated git tag (`vX.Y.Z`) and a GitHub Release with concise release
 notes; the changelog remains the complete record.
 
+[0.11.1]: https://github.com/lealiaxiong/paper-reader/releases/tag/v0.11.1
 [0.11.0]: https://github.com/lealiaxiong/paper-reader/releases/tag/v0.11.0
 [0.10.4]: https://github.com/lealiaxiong/paper-reader/releases/tag/v0.10.4
 [0.10.3]: https://github.com/lealiaxiong/paper-reader/releases/tag/v0.10.3
