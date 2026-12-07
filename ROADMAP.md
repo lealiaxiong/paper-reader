@@ -3,13 +3,19 @@
 Status: proposal
 Updated: 2026-11-23
 
-This roadmap replaces the earlier PDF-first plan. **Bring Your Own Model (BYOM)
-is now the default path for PDF-only papers:** the user's own agent (OpenCode
-first, then Claude, then ChatGPT) extracts with the user's inference quota, and
-the server only validates, sanitizes, hands off briefly, and renders — it never
-spends a consumer subscription on the user's behalf. The deterministic HTML pipeline
-still comes first; BYOM fills gaps for papers with no arXiv HTML and no ar5iv,
-replacing nothing that already works.
+This roadmap replaces the earlier PDF-first plan. **Agent Assist is now the
+default path for PDF-only papers:** the user's own agent (OpenCode first, then
+Claude, then ChatGPT) extracts with the user's inference quota, and the server
+only validates, sanitizes, hands off briefly, and renders — it never spends a
+consumer subscription on the user's behalf. The same path writes “In short”
+figure notes for papers that already have a deterministic reader. The
+deterministic HTML pipeline still comes first; Agent Assist fills gaps for
+papers with no arXiv HTML and no ar5iv, replacing nothing that already works.
+
+> Naming: this roadmap uses **Agent Assist** for the feature formerly called
+> BYOM. Legacy identifiers (`provenance: "byom"`, `byom_entries`,
+> `ENABLE_BYOM_INGEST`, and `BYOM_*` error codes) are unchanged for
+> compatibility.
 
 ## 1. Purpose and scope
 
@@ -19,33 +25,33 @@ order:
 
 1. **ar5iv fallback — implemented.** When arXiv has no `/html` page, try
    ar5iv's LaTeXML conversion before giving up.
-2. **BYOM PDF extraction — default PDF path.** The user's agent reads a PDF-only
+2. **Agent Assist PDF extraction — default PDF path.** The user's agent reads a PDF-only
    paper with the user's quota and publishes a structured result. v1 is arXiv-only
    and delivered through an **ephemeral, unlisted handoff** with `byom`
    provenance; the shared paper cache is never written.
-3. **BYOM explanations — first transport smoke test.** The same agent backfills
-   figure explanations, replacing the deploy owner's OpenRouter bill. This tests
+3. **Agent Assist figure notes — first transport smoke test.** The same agent
+   writes “In short” notes, replacing the deploy owner's OpenRouter bill. This tests
    the skill, MCP, auth, and ingest path; it is not the PDF acceptance test.
 4. **Accounts, history, private uploads — decoupled from reading.** Accounts
    gate only history, private uploads, and retention. Reading public papers,
-   including PDF-only papers via BYOM, needs no account.
+   including PDF-only papers via Agent Assist, needs no account.
 5. **Optional server-side PDF fallback — demoted and decision-gated.** Exists
    only for users without an agent, and only if M0/M9 metrics justify it. Ships
    near the end, if at all.
 
-**Non-goals:** OCR for scanned PDFs; **deterministic (non-BYOM) formula and
-table reconstruction** from PDF; a server-side PDF layout engine. BYOM still
+**Non-goals:** OCR for scanned PDFs; **deterministic formula and
+table reconstruction** from PDF; a server-side PDF layout engine. Agent Assist still
 does this best-effort: the user's model emits TeX and sanitized `tableHtml`.
 A PDF pane may show original pages, but that is a viewer and a crop source, not
 a layout engine. Non-arXiv sources (DOI, OpenReview, generic uploads) are out of
-v1; the BYOM contract is what unlocks them later.
+v1; the Agent Assist contract is what unlocks them later.
 
 ## 2. Guiding principles
 
 - **Deterministic first.** arXiv HTML and ar5iv are always tried before any
-  model. BYOM never outranks HTML or ar5iv, and the regex figure map is always
+  model. Agent Assist never outranks HTML or ar5iv, and the regex figure map is always
   recomputed server-side.
-- **BYOM is the default for PDFs.** When only a PDF exists and the user has an
+- **Agent Assist is the default for PDFs.** When only a PDF exists and the user has an
   agent, the agent extracts; the server does not burn its own quota by default.
 - **Anonymous reading stays anonymous.** Public papers need no account,
   including PDF-only papers extracted through the user's own agent.
@@ -53,10 +59,10 @@ v1; the BYOM contract is what unlocks them later.
   history, private uploads, and retention — never permission to read public
   content.
 - **Two trust boundaries.** arXiv markup is author-controlled and untrusted;
-  BYOM output is model-controlled and equally untrusted. Both cross the same
+  Agent Assist output is model-controlled and equally untrusted. Both cross the same
   sanitize-and-validate boundary on ingress.
 - **Honest provenance.** Every paper shows whether it came from arXiv HTML,
-  ar5iv, BYOM, or a server converter, and always offers the original PDF.
+  ar5iv, Agent Assist, or a server converter, and always offers the original PDF.
 - **Canonical URLs and versioned cache.** One stable route per paper; cache keys
   carry a version so extraction changes never serve stale payloads.
 - **Do not build a PDF engine unless necessary.** Prefer the agent, then the
@@ -67,16 +73,16 @@ v1; the BYOM contract is what unlocks them later.
 - **A subscription is not API access.** Claude, ChatGPT, and OpenCode plans cannot
   be spent from our server; extraction happens in the user's client and the
   server receives only structured results.
-- **BYOM payloads are untrusted, ephemeral, unlisted.** They may contain injected
+- **Agent Assist payloads are untrusted, ephemeral, unlisted.** They may contain injected
   markup, fabricated captions, oversized fields, or hostile URLs; treat every
   field as hostile input.
 - **Server-side PDF extraction is a fallback, not the default.** It carries real
   cost and quality risk, so it is gated on observed need.
-- **Accounts can ship after PDF coverage.** Because BYOM reading is anonymous,
+- **Accounts can ship after PDF coverage.** Because Agent Assist reading is anonymous,
   accounts are not a prerequisite for the flagship PDF path.
 - **PDF-derived reading degrades.** Equations, tables, footnotes, and vector
   figures may be missing or approximate; every degraded path says so.
-- **v1 is arXiv-only.** The first real BYOM extraction test is arXiv papers with
+- **v1 is arXiv-only.** The first real Agent Assist extraction test is arXiv papers with
   no HTML and no ar5iv.
 
 ## 4. Current baseline
@@ -99,7 +105,7 @@ Implemented today (per README and the code):
 - Optional OpenRouter explanations (`meta/muse-ember`) behind
   `OPENROUTER_API_KEY` and `ENABLE_EXPLANATIONS=true`; the flag fails closed.
 
-Missing today: BYOM ingest, schema validation, ephemeral handoff; an
+Missing today: Agent Assist ingest, schema validation, ephemeral handoff; an
 OpenCode skill or MCP server; provenance UI, a PDF pane, or page mapping;
 accounts, history, and private uploads; any server-side PDF fetch, parse, or
 render path; a visible distinction between structured HTML and PDF-derived
@@ -112,14 +118,14 @@ content.
 2. **Else ar5iv exists** → same deterministic extractor against ar5iv markup,
    provenance `ar5iv`.
 3. **Else PDF-only:**
-   - **Agent available** → BYOM. The skill reads the PDF and publishes via MCP;
+   - **Agent available** → Agent Assist. The skill reads the PDF and publishes via MCP;
      the server validates, hands off ephemerally, and renders, provenance `byom`.
      Anonymous allowed.
    - **Else server fallback enabled and user signed in** → server converter,
      provenance `server-pdf`. Demoted path.
    - **Else** → an honest typed error plus **Open original PDF**. Never a
      silently empty reader.
-4. **Explanations:** BYOM backfill first (user quota); server OpenRouter remains
+4. **Figure notes:** Agent Assist backfill first (user quota); server OpenRouter remains
    optional and fail-closed. Paragraph→figure mapping is always deterministic,
    regardless of who wrote the explanations.
 
@@ -129,12 +135,12 @@ content.
 | --- | --- | --- |
 | Read arXiv HTML | Yes | Yes |
 | Read ar5iv fallback | Yes | Yes |
-| Read a PDF-only arXiv paper via BYOM | Yes | Yes |
+| Read a PDF-only arXiv paper via Agent Assist | Yes | Yes |
 | Read a PDF-only arXiv paper via server fallback | No, sign-in prompt | Yes |
-| Read a PDF you already have, via BYOM | Yes | Yes |
+| Read a PDF you already have, via Agent Assist | Yes | Yes |
 | Private upload plus storage | No | Yes |
 | Reading history | No | Yes |
-| Explanations via your own agent | Yes | Yes |
+| “In short” notes via your own agent | Yes | Yes |
 | Explanations server-side (OpenRouter) | Existing flag | Existing flag |
 
 ## 7. Two-track architecture plus optional fallback
@@ -144,7 +150,7 @@ source; `fetchPaperHtml` fetches arXiv then ar5iv; `processPaper` extracts and
 sanitizes; `buildRegexFigureMap` maps paragraphs to figures; the result is
 cached with `arxiv-html` or `ar5iv` provenance.
 
-**Track B — BYOM (new default for PDFs).** The user's agent runs the
+**Track B — Agent Assist (new default for PDFs).** The user's agent runs the
 `paper-reader` skill, reads the PDF natively (or via rasterized pages), emits a
 `ReaderPayload`-shaped body, and calls local MCP tools. The MCP server posts to
 our ingest route, which validates, re-sanitizes, recomputes the map, stores the
@@ -168,12 +174,12 @@ serves through the handoff URL and differs only in provenance.
 | --- | --- | --- | --- | --- |
 | M0 | Decisions and spikes; gate on whether server PDF is ever needed | No | None | S |
 | M1 | Missing arXiv HTML falls back to ar5iv (implemented) | No | ar5iv availability | S–M |
-| M2 | BYOM foundation: validated, sanitized, provenance-tagged ingest | Optional | Redis (existing), schema validation | M |
+| M2 | Agent Assist foundation: validated, sanitized, provenance-tagged ingest | Optional | Redis (existing), schema validation | M |
 | M3 | OpenCode skill plus local MCP; PDF-only arXiv paper to URL | No | `paper-reader-mcp`, poppler/pdfjs-dist | L |
-| M4 | BYOM explanations replace server OpenRouter spend | No | None new | S–M |
+| M4 | Agent Assist figure notes replace server OpenRouter spend | No | None new | S–M |
 | M5 | In-app PDF pane, page-level sync, provenance UX | No | `pdfjs-dist` | M |
 | M6 | Accounts and reading history, decoupled from reading | Yes (for history) | Auth + Postgres | M–L |
-| M7 | Private uploads for BYOM | Yes | Private blob storage | M–L |
+| M7 | Private uploads for Agent Assist | Yes | Private blob storage | M–L |
 | M8 | Optional server PDF fallback (decision-gated) | Yes | `PdfConverter` + parser | L |
 | M9 | Hardening, observability, staged rollout | Mixed | Observability, quotas | M |
 
@@ -185,16 +191,16 @@ serves through the handoff URL and differs only in provenance.
 decided. The empirical spikes remain; the explanations smoke test is unblocked
 by M2.
 
-**Goal:** Reduce uncertainty before committing to BYOM, the PDF pane, or any
+**Goal:** Reduce uncertainty before committing to Agent Assist, the PDF pane, or any
 server converter.
 
 **Tasks:**
 
-- **BYOM quality/time spike.** On roughly 20 PDF-only arXiv papers, run the
+- **Agent Assist quality/time spike.** On roughly 20 PDF-only arXiv papers, run the
   OpenCode skill draft end to end; measure paragraph quality, caption fidelity,
   figure recovery, time, token spread, and failure modes.
 - **Degradation study.** On papers with both HTML and PDF, compare results;
-  confirm BYOM does not beat HTML and record where it is worse.
+  confirm Agent Assist does not beat HTML and record where it is worse.
 - **Explanations transport smoke test.** Prove skill + MCP + auth + ingest on an
   existing paper before PDF extraction; this is not the PDF acceptance test.
 - **PDF pane spike.** Prototype an in-app pane and a server-derived page map
@@ -202,14 +208,14 @@ server converter.
   accuracy and mobile behavior.
 - **Transport and handoff design.** Choose local stdio first, then remote HTTP;
   settle an ephemeral unlisted handoff (unguessable capability URL, short TTL),
-  with no shared BYOM cache and no server-stored PDFs.
+  with no shared Agent Assist cache and no server-stored PDFs.
 - **Server-PDF gate.** Explicitly decide whether M8 is ever needed, based on the
   share of users without an agent and observed failures.
 - **Accounts and identity order.** Confirm that accounts are the first durable
   user identity: beta tokens and saved payloads must resolve to user-owned
-  sessions before anonymous BYOM publishing is broadened.
+  sessions before anonymous Agent Assist publishing is broadened.
 
-**Likely files:** `docs/bring-your-own-model.md` (spike notes), follow-up notes
+**Likely files:** `docs/internal/agent-assist-design.md` (spike notes), follow-up notes
 here, throwaway scripts under `scripts/`.
 
 **Acceptance criteria:** Documented spike numbers, a chosen transport order, a
@@ -234,9 +240,9 @@ the reader still cites the canonical arXiv paper.
 **Risks (retained):** ar5iv lags the newest submissions, may serve a different
 version, and is a third-party dependency with its own rate limits.
 
-### M2 — BYOM foundation (arXiv-only)
+### M2 — Agent Assist foundation (arXiv-only)
 
-**Status:** Server foundation implemented: shared BYOM types, publisher auth,
+**Status:** Server foundation implemented: shared Agent Assist types, publisher auth,
 ephemeral TTL store with publisher-scoped dedupe, payload validation and
 sanitization, arXiv metadata cross-check, HTML-availability refusal, publish/
 handoff/delete routes, and `?h=` rendering with a provenance badge. Figure
@@ -323,7 +329,7 @@ working reader URL, with no account.
   only for local development.
 - Preserve the operator-issued beta-token flow until M6 replaces it with
   account-issued credentials. Until then, send users to the hosted
-  `docs/pdf-only` guide for the token request flow.
+  `docs/agent-assist` guide for the token request flow.
 - Keep Paper Reader as the hosted API and validation boundary; the tools
   repository owns the skill, MCP transport, publishing client, and user install
   experience.
@@ -333,7 +339,7 @@ working reader URL, with no account.
   break older hosted deployments unexpectedly.
 - Add a schema-compatibility test covering the tools package, the server
   validator, and the published payload contract.
-- Ship `.opencode/skills/paper-reader/SKILL.md` with the BYOM contract rules,
+- Ship `.opencode/skills/paper-reader/SKILL.md` with the Agent Assist contract rules,
   plus `scripts/crop-figures.mjs` for page rasters to help the model read
   (`pdftoppm`/`pdfimages`/`mutool`). Rasters are not uploaded.
 - Support native PDF reading first, with poppler rasterization as fallback for
@@ -359,12 +365,12 @@ not clone or build Paper Reader. No server-side PDF parsing is involved.
 bbox accuracy; schema drift between the tools package and hosted API;
 users expecting a web upload instead of a CLI flow.
 
-### M3x — BYOM citation parity (follow-up)
+### M3x — Agent Assist citation parity (follow-up)
 
 **Status:** **Not yet specced.** No implementation has been started; this
 item records the requested follow-up only.
 
-**Goal:** Citation parity between BYOM and deterministic HTML papers: BYOM
+**Goal:** Citation parity between Agent Assist and deterministic HTML papers: Agent Assist
 reader pages include the bibliography/citation experience currently produced
 for HTML papers.
 
@@ -373,7 +379,7 @@ for HTML papers.
 - Define how the skill extracts citations and bibliography entries from PDFs.
 - Extend the MCP contract and payload schema so citations can travel from the
   skill to the publish endpoint.
-- Extend server validation/sanitization and the BYOM rendering path so the
+- Extend server validation/sanitization and the Agent Assist rendering path so the
   reader can display citations and bibliography links.
 - Keep deterministic HTML/ar5iv extraction and its resolved citation links
   unchanged.
@@ -382,7 +388,7 @@ for HTML papers.
 
 - A PDF-only paper published through the skill shows citation-related content
   with parity to the HTML reader.
-- Bibliography/citation links are validated and sanitized like other BYOM
+- Bibliography/citation links are validated and sanitized like other Agent Assist
   fields.
 - Missing citations degrade gracefully without blocking reading.
 
@@ -401,12 +407,12 @@ incomplete references; schema drift between the skill, MCP, and server.
 - Whether the reader should show a bibliography section, citation tooltips,
   or both.
 
-### M4 — BYOM explanations
+### M4 — Agent Assist figure notes
 
 **Status: Implemented (pending the OpenRouter-disabled release gate).**
 `POST /api/explanations` + `GET /api/gloss/<slug>`, the `publish_explanations`
 MCP tool (tools 0.3.0), skill regeneration instructions, `?e=` merge at
-render time (overlay wins over server glosses), correct BYOM attribution
+render time (overlay wins over server glosses), correct Agent Assist attribution
 ("provided by your model"), and a `localStorage` mirror keyed by arXiv ID are
 all shipped. Server OpenRouter stays optional and fail-closed
 (`buildFigureExplanations` in `src/lib/paper.ts:682`). A live run with
@@ -488,7 +494,7 @@ migrations, sign in, publish with a user token) still needs to happen.
 
 **Goal:** Add identity for history, private uploads, and retention — never as a
 gate on public reading. This is the first durable user identity layer:
-anonymous BYOM remains available, but durable publishing and private work
+anonymous Agent Assist remains available, but durable publishing and private work
 require a user identity.
 
 **Tasks:**
@@ -503,7 +509,7 @@ require a user identity.
   clients may use stdio plus the same account credential.
 - Remove or phase out operator-issued `PUBLISH_TOKENS` once account issuance
   is live.
-- Add a history table for arXiv, BYOM, and upload entries, recording source,
+- Add a history table for arXiv, Agent Assist, and upload entries, recording source,
   paper ID, title, format, provenance, and last-opened time.
 - Add a history view with open, remove, and clear-all actions, plus delete-account
   and data-export flows.
@@ -522,7 +528,7 @@ reading; deletion removes data and storage.
 **Risks:** Accidentally turning reading into an account wall; RLS mistakes;
 auth UX and email deliverability.
 
-### M7a — Durable BYOM library (arXiv-only)
+### M7a — Durable Agent Assist library (arXiv-only)
 
 **Status: Implemented.** Signed-in publishers keep PDF-only arXiv papers in
 an owner-scoped `byom_entries` table (no TTL) addressed by an unlisted
@@ -535,7 +541,7 @@ uploads stay deferred — this milestone covers the public PDF path only.
 
 **Goal:** PDF-only arXiv papers stop disappearing for logged-in readers.
 
-### M7 — Private uploads for BYOM (deferred)
+### M7 — Private uploads for Agent Assist (deferred)
 
 **Goal:** A signed-in user can read a PDF they have access to, via their own
 agent, without the server parsing it.
@@ -594,7 +600,7 @@ server.
 **Status: Implemented (pending runbook drill).** Provider-mix stats
 (`/api/stats` `providers` block, `stats:provider:*`), per-publisher daily
 quotas (200/day by default, in addition to the 20/min limiter), env kill
-switches for BYOM ingest and the PDF pane, reserved flags for M7/M8,
+switches for Agent Assist ingest and the PDF pane, reserved flags for M7/M8,
 CSP review (Supabase + arXiv owners on `connect-src`), and
 `docs/operations.md` (runbook, rollback drill, retention/takedown, privacy)
 are all in place. A production rollback drill still needs to happen.
@@ -603,10 +609,10 @@ are all in place. A production rollback drill still needs to happen.
 
 **Tasks:**
 
-- Add metrics: provider mix (HTML vs ar5iv vs BYOM vs server PDF), BYOM publish
+- Add metrics: provider mix (HTML vs ar5iv vs Agent Assist vs server PDF), Agent Assist publish
   success, sanitize rejections, handoff expiry counts, and user vs server
   explanation backfills.
-- Add per-user quotas where accounts exist, plus feature flags for BYOM ingest,
+- Add per-user quotas where accounts exist, plus feature flags for Agent Assist ingest,
   the PDF pane, server PDF, and uploads.
 - Review CSP for ar5iv images and PDF workers.
 - Write runbooks, retention/takedown policy, and a rollback drill.
@@ -617,7 +623,7 @@ are all in place. A production rollback drill still needs to happen.
 `src/lib/ratelimit.ts`, `next.config.ts`, deployment docs and `.env.example`.
 
 **Acceptance criteria:** Stats answer which provider served each load and how
-often BYOM publishes fail; the tools/API compatibility matrix is documented;
+often Agent Assist publishes fail; the tools/API compatibility matrix is documented;
 schema drift is caught by an automated test; a flag can disable any new path
 without disabling the app; anonymous reading survives incidents; a rollback
 drill has run.
@@ -636,14 +642,14 @@ cannot complete OAuth discovery and `pr_` keys are rejected. M10c below
 closes that gap for Claude web only. Web plan-gating (ChatGPT) still applies
 downstream.
 
-**Goal:** Claude and ChatGPT users can BYOM-publish without switching to
+**Goal:** Claude and ChatGPT users can use Agent Assist to publish without switching to
 OpenCode, on the same `ReaderPayload` contract.
 
 **Tasks:**
 - **Desktop/CLI (stdio reuse):** Claude Desktop, Claude Code, and ChatGPT
   desktop run the same local `paper-reader-mcp` binary over stdio — ship
   desktop install docs + a Claude/ChatGPT-flavored skill (extract contract
-  lives in `docs/bring-your-own-model.md`) in the tools package.
+  lives in `docs/agent-assist.md`) in the tools package.
 - **Web (remote connector):** host an HTTPS MCP server for Claude web and
   ChatGPT web with Supabase session/OAuth credentials (M6) instead of
   forwarding a long-lived publisher token; keep the audit trail (publisher
@@ -667,7 +673,7 @@ are implemented and verified locally (tests, build, and live smoke).
 Remaining: Supabase dashboard OAuth 2.1 + DCR enablement and Claude web
 end-to-end. Scope is Claude web only, on Supabase Free. Plan, spike gate,
 estimates, and security notes live in
-[`docs/claude-web-oauth.md`](docs/claude-web-oauth.md).
+[`docs/internal/claude-web-oauth.md`](docs/internal/claude-web-oauth.md).
 
 **Goal:** a GitHub-backed Claude web user adds `…/api/mcp` as a custom
 connector, signs in through Supabase OAuth 2.1, consents, and publishes an
@@ -687,7 +693,7 @@ manual PDF upload.
 - **Phase 3:** verify Supabase OAuth JWTs on `/api/mcp`, run Claude web end to
   end with a PDF-only paper, and add tests/docs/revocation notes.
 
-**Acceptance criteria:** the flow in `docs/claude-web-oauth.md` works in a real
+**Acceptance criteria:** the flow in `docs/internal/claude-web-oauth.md` works in a real
 Claude web connector; publisher identity is the Supabase user; stdio and
 `pr_` ingest paths are unchanged.
 
@@ -700,33 +706,33 @@ resource binding).
 
 The deterministic cache keeps its current behavior: one authoritative entry per
 paper (`paper:v{N}:arxiv:{id}`, 24-hour TTL, `src/lib/cache.ts`), and it is the
-only thing the app reads for arXiv HTML and ar5iv. BYOM does not touch it.
+only thing the app reads for arXiv HTML and ar5iv. Agent Assist does not touch it.
 
-Pre-accounts, BYOM uses a **handoff, not a cache**:
+Pre-accounts, Agent Assist uses a **handoff, not a cache**:
 
 - **Ephemeral, unlisted namespace.** `POST /api/publish` writes `handoff:<slug>`
   with a short TTL, roughly 1–6 hours. The slug is an unguessable capability URL;
   nothing is discoverable by paper ID.
-- **No shared BYOM cache.** Because entries are scoped and short-lived, there is
+- **No shared Agent Assist cache.** Because entries are scoped and short-lived, there is
   no cross-user poisoning, no precedence contest, and no supersession problem:
-  deterministic HTML wins trivially because BYOM was never in `paper:*`.
+  deterministic HTML wins trivially because Agent Assist was never in `paper:*`.
 - **Publish refuses when HTML/ar5iv exists.** The skill should use the
-  deterministic reader; the server rejects a BYOM publish for a paper that
+  deterministic reader; the server rejects a Agent Assist publish for a paper that
   already has HTML.
 - **No stored PDFs or assets.** The PDF pane streams the public arXiv PDF on
   demand and persists nothing. Figures render from `pdfPage`/`bbox` in the
   streamed PDF, so there are no crops to clean up.
-- **Glosses are ephemeral too.** `publish_explanations` writes an overlay that is
+- **“In short” notes are ephemeral too.** `publish_explanations` writes an overlay that is
   merged at render time, with an optional `localStorage` mirror keyed by arXiv
   ID. The shared deterministic cache is never rewritten.
 - **No active HTML recheck.** The short TTL plus the publish-time HTML check
-  bounds how long a BYOM page can outlive newly available HTML.
+  bounds how long a Agent Assist page can outlive newly available HTML.
 - **Lifecycle.** Bump the handoff schema version to invalidate everything; add an
   admin delete-by-slug for abuse. Split stats by provenance and count handoff
   hits, expiries, and publish rejections.
 - **When accounts land.** Promote to durable per-user storage (history) and, if
   desired, validated community entries. That is the first point where a shared
-  BYOM cache makes sense.
+  Agent Assist cache makes sense.
 
 Known v1 trade-off: handoff links expire. The skill should ask the user where
 to save the extracted payload—proposing
@@ -745,10 +751,10 @@ staying anonymous and cache-free.
 Keep responses backward-compatible during rollout.
 
 **Source abstraction.** `arxiv` is public and deterministic-first; future `ext`
-and `upload` sources stay private or BYOM-scoped and never parse as public arXiv
+and `upload` sources stay private or Agent Assist-scoped and never parse as public arXiv
 IDs. Keep canonical URLs centralized in `src/lib/sources.ts`.
 
-**Trust and sanitization.** arXiv HTML and BYOM output cross the same boundary:
+**Trust and sanitization.** arXiv HTML and Agent Assist output cross the same boundary:
 validate shape, re-sanitize with `PARAGRAPH_SANITIZE`/`TABLE_SANITIZE`, recompute
 the regex map, validate figure sources (`tableHtml` or `pdfPage`/`bbox`; no
 external `imageUrl`), cap sizes, and rate-limit publishes. Model HTML never
@@ -758,28 +764,28 @@ bypasses `sanitize-html`.
 history, uploads, and server PDF; never rely on client-side gating for private
 files.
 
-**Determinism guardrails.** Recompute the regex map; BYOM may only fill gaps.
+**Determinism guardrails.** Recompute the regex map; Agent Assist may only fill gaps.
 Derive page maps from text, not model claims, and bump cache versions on
 extraction changes.
 
-**Accessibility.** Announce BYOM status, pane mode, and sync state to assistive
+**Accessibility.** Announce Agent Assist status, pane mode, and sync state to assistive
 technology; do not rely on color alone; keep toolbar, history, and account
 controls keyboard accessible.
 
-**Privacy and legal.** BYOM payloads and uploads are user content: do not log or
+**Privacy and legal.** Agent Assist payloads and uploads are user content: do not log or
 train on them, and define retention and deletion. Respect arXiv terms and show
 attribution.
 
 ## 12. Later / explicitly deferred
 
 - OCR for scanned PDFs.
-- Deterministic (non-BYOM) formula and table reconstruction from PDF. BYOM
+- Deterministic formula and table reconstruction from PDF. Agent Assist
   already emits best-effort TeX and sanitized `tableHtml`; a faithful converter
   is a separate layout-analysis effort. Prefer arXiv TeX source if pursued.
 - Reading progress/resume, collections, tags, and annotations.
 - Sharing uploads between users.
 - A pure PDF viewer as the primary mode, or server-side PDF for everyone.
-- Non-arXiv sources (largely unlocked by the BYOM contract once v1 proves out).
+- Non-arXiv sources (largely unlocked by the Agent Assist contract once v1 proves out).
 
 ## 13. Open decisions
 
@@ -804,11 +810,11 @@ attribution.
 
 ## 14. Success metrics
 
-- PDF-only coverage via BYOM: share of previously failing papers that now open.
-- BYOM citation parity: share of published PDF-only papers whose inline citations/bibliography match the deterministic reader’s coverage.
-- BYOM publish success rate and sanitize rejection rate.
-- Traffic split: deterministic (arXiv HTML/ar5iv) vs BYOM vs server PDF.
-- Explanations supplied by users vs served through OpenRouter.
+- PDF-only coverage via Agent Assist: share of previously failing papers that now open.
+- Agent Assist citation parity: share of published PDF-only papers whose inline citations/bibliography match the deterministic reader’s coverage.
+- Agent Assist publish success rate and sanitize rejection rate.
+- Traffic split: deterministic (arXiv HTML/ar5iv) vs Agent Assist vs server PDF.
+- “In short” notes supplied by agents vs served through OpenRouter.
 - History adoption and return rate; storage cost per active reader.
 - Security: zero cross-user access or public private uploads.
 

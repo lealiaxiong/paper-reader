@@ -272,9 +272,12 @@ export function install(options: {
     const existing = existsSync(resolved) ? readFileSync(resolved, "utf8") : null;
     const block = chatgptTomlBlock(join(here, "server.js"), token);
     writeFileSync(resolved, mergeChatgptToml(existing, block));
+    const chatgptSkill = join(homedir(), ".paper-reader", "skills", "paper-reader");
+    cpSync(skillSource, chatgptSkill, { recursive: true });
+    chmodSync(join(chatgptSkill, "scripts", "crop-figures.mjs"), 0o755);
     log(`Merged Paper Reader MCP config into ${resolved}`);
     log(
-      "Paste the bundled skill (skills/paper-reader/SKILL.md in this package) into your ChatGPT custom instructions or project context.",
+      `Paper Reader skill copied to ${join(chatgptSkill, "SKILL.md")}. Paste its contents into ChatGPT's custom instructions.`,
     );
   }
 

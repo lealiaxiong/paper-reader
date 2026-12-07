@@ -35,7 +35,7 @@ async function main(): Promise<void> {
     {
       title: "Get the Paper Reader publish format",
       description:
-        "Start every BYOM paper here: returns the publish JSON Schema and a worked example. Always call this first.",
+        "Start every Agent Assist paper here: returns the publish JSON Schema and a worked example. Always call this first.",
       inputSchema: {},
     },
     async () => {
@@ -50,9 +50,9 @@ async function main(): Promise<void> {
   server.registerTool(
     "publish_paper",
     {
-      title: "Publish a BYOM paper",
+      title: "Publish a paper with Agent Assist",
       description:
-        "Publishes your model-extracted arXiv payload to Paper Reader and returns its reader URL. Emit p1…/f1… ids, ordered mathTex, @@K{0}@@ placeholders, verbatim captions, and pdfPage/bbox figures per paper_format; let the server recompute the figure map.",
+        "Publishes your agent-extracted arXiv payload to Paper Reader and returns its reader URL. Emit p1…/f1… ids, ordered mathTex, @@K{0}@@ placeholders, verbatim captions, and pdfPage/bbox figures per paper_format; let the server recompute the figure map.",
       inputSchema: {
         arxivId: z.string(),
         title: z.string(),
@@ -95,9 +95,9 @@ async function main(): Promise<void> {
   server.registerTool(
     "publish_explanations",
     {
-      title: "Publish figure explanations for a paper",
+      title: 'Add "In short" figure notes',
       description:
-        "Attaches plain-English figure glosses to a Paper Reader paper URL, or updates a BYOM handoff's glosses in place. Pass the paper's /read/arxiv/<id> URL (with ?h= for a BYOM handoff) and glosses keyed by figure id. Keep glosses 1-2 sentences, plain text, at most 500 characters; never invent numbers.",
+        "Adds plain-English \"In short\" notes to a Paper Reader paper URL, or updates an Agent Assist handoff's notes in place. Pass the paper's /read/arxiv/<id> URL (with ?h= for an Agent Assist handoff) and notes keyed by figure id. Keep each note 1-2 sentences, plain text, at most 500 characters; never invent numbers.",
       inputSchema: {
         paperUrl: z.string(),
         explanations: z.record(z.string(), z.string()),

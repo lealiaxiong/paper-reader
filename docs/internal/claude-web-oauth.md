@@ -204,7 +204,7 @@ Stop and choose explicitly:
 1. **`resource_link` + user click** — cheapest, but not seamless.
 2. **Page images** — server rasterizes pages to PNG/JPEG and returns image
    content. Claude reads images, but this adds CPU cost and moves PDF work
-   onto the server, against the BYOM premise.
+   onto the server, against the Agent Assist premise.
 3. **Keep no-upload on local clients** — Claude Desktop/Code/OpenCode keep the
    native PDF path; Claude web waits.
 
@@ -396,7 +396,7 @@ Regression:
 - Local stdio with a `pr_` key still works for OpenCode/Claude Desktop.
 - `/api/publish` and `/api/explanations` still accept `pr_` keys.
 - Anonymous reading and handoff links are unaffected.
-- Feature flags still disable BYOM writes without touching reading.
+- Feature flags still disable Agent Assist writes without touching reading.
 
 ## Acceptance criteria
 
@@ -440,7 +440,7 @@ Regression:
 - RFC 9728 — OAuth 2.0 Protected Resource Metadata.
 - MCP authorization spec — resource metadata, `WWW-Authenticate`, DCR, PKCE.
 - Supabase — OAuth 2.1 Server / MCP authentication docs (beta, all plans).
-- [`docs/bring-your-own-model.md`](./bring-your-own-model.md) — BYOM contract
+- [`docs/agent-assist.md`](../agent-assist.md) — Agent Assist contract
   and client surfaces.
-- [`docs/handoff-api.md`](./handoff-api.md) — publish/explanations contract.
-- [`ROADMAP.md`](../ROADMAP.md) — M10 adapter milestone.
+- [`docs/handoff-api.md`](../handoff-api.md) — publish/explanations contract.
+- [`ROADMAP.md`](../../ROADMAP.md) — M10 adapter milestone.

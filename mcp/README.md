@@ -1,6 +1,6 @@
 # paper-reader-mcp
 
-Local stdio [Model Context Protocol](https://modelcontextprotocol.io/) server for Paper Reader BYOM publishing.
+Local stdio [Model Context Protocol](https://modelcontextprotocol.io/) server for Paper Reader Agent Assist: PDF-only papers and “In short” figure notes.
 
 This npm package also bundles the Paper Reader OpenCode skill. You do not need to clone the Paper Reader app repository to install the tools.
 
@@ -56,13 +56,14 @@ or it lands empty.
 ## ChatGPT Desktop
 
 ```sh
-npx -y paper-reader-mcp install --chatgpt        # ~/.codex/config.toml (TOML merge)
 export PAPER_READER_TOKEN='your-publisher-token'
+npx -y paper-reader-mcp install --chatgpt        # ~/.codex/config.toml (TOML merge)
 ```
 
-Restart ChatGPT Desktop afterwards. Also paste the bundled
-`skills/paper-reader/SKILL.md` into your chat's instructions (the desktop
-host has no skills directory to install into).
+Restart ChatGPT Desktop afterwards. Also paste the skill the installer copies
+to `~/.paper-reader/skills/paper-reader/SKILL.md` into your chat's instructions
+(the desktop host has no skills directory to install into). Set the token
+before installing, since it is written into the config.
 
 ## OpenCode configuration
 
@@ -92,7 +93,7 @@ PUBLISH_TOKENS='your-publisher-token' npm run dev
 
 - `paper_format`: returns the publish JSON Schema and a worked example.
 - `publish_paper`: posts a payload to `POST /api/publish` and returns the ephemeral reader URL. With an account-issued key it also returns a durable `?d=` library URL (`saved to library: …`).
-- `publish_explanations`: posts figure glosses to `POST /api/explanations` for a paper URL and returns its ephemeral reader URL (overlay `?e=`, or the same `?h=` URL when updating a BYOM handoff in place).
+- `publish_explanations`: posts “In short” figure notes to `POST /api/explanations` for a paper URL and returns its ephemeral reader URL (overlay `?e=`, or the same `?h=` URL when updating an Agent Assist handoff in place).
 
 ## Compatibility
 
@@ -100,7 +101,7 @@ PUBLISH_TOKENS='your-publisher-token' npm run dev
 0.2.x line targets the app's publish API v1 (handoff v1, `?h=` offers,
 `pdfPage`/`bbox` figure crops) and only needs the hosted deployment's
 `POST /api/publish` contract. The 0.3.x line adds `publish_explanations`
-(`POST /api/explanations`, gloss overlays `?e=`) against the same contract.
+(`POST /api/explanations`, “In short” note overlays `?e=`) against the same contract.
 Payload evolution stays additive: a newer tools
 release keeps working against an older hosted deployment, and the app rejects
 unknown fields rather than silently accepting schema drift.

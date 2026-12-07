@@ -1,16 +1,17 @@
 {
   "name": "paper-reader-mcp",
-  "version": "0.3.5",
+  "version": "0.3.6",
   "type": "module",
-  "description": "Paper Reader MCP tools and OpenCode skill for BYOM publishing.",
+  "description": "Paper Reader MCP tools and OpenCode skill for Agent Assist.",
   "keywords": [
     "paper-reader",
     "mcp",
     "opencode",
     "arxiv",
+    "agent-assist",
     "byom"
   ],
-  "homepage": "https://paper-reader-omega.vercel.app/docs/pdf-only",
+  "homepage": "https://paper-reader-omega.vercel.app/docs/agent-assist",
   "bugs": {
     "url": "https://github.com/lealiaxiong/paper-reader/issues"
   },

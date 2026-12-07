@@ -72,8 +72,8 @@ export default function ReaderToolbar({
     data.explanationSource === "byom" &&
     data.figures.some((figure) => figure.explanation);
   const glossTitle = glossModelLabel
-    ? `“In short” figure summaries provided by ${glossModelLabel}`
-    : "“In short” figure summaries provided by your own model";
+    ? `“In short” figure notes provided by ${glossModelLabel}`
+    : "“In short” figure notes provided by your own model";
   const expiryLabel = handoffExpiresAt
     ? `${new Date(handoffExpiresAt).toISOString().replace("T", " ").slice(0, 16)} UTC`
     : null;
@@ -150,7 +150,7 @@ export default function ReaderToolbar({
             )}
             {hasByomGlosses && (
               <span className="flex min-w-0 items-center gap-1.5" title={glossTitle}>
-                <span className="whitespace-nowrap">“In short” figure summaries provided by</span>
+                <span className="whitespace-nowrap">“In short” figure notes provided by</span>
                 <span
                   className="max-w-40 truncate rounded-full border border-accent/30 bg-accent/10 px-1.5 py-0.5 text-[9px] font-medium uppercase tracking-wide text-accent-strong"
                   title={glossTitle}

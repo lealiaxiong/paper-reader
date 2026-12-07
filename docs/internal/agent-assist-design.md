@@ -1,6 +1,9 @@
-# Bring Your Own Model (BYOM): PDF extraction using the user's own agent
+# Agent Assist design notes
 
-Status: OpenCode (v1) shipped; Claude (v2) and ChatGPT (v3) are next. The contract is client-agnostic; only the delivery layer changes.
+Status: design rationale, deliverables, and phasing history. The stable contract
+is [Agent Assist](../agent-assist.md); per-surface install steps are in
+[Agent Assist setup](../agent-assist-setup.md); concrete routes, payloads, and
+errors are in the [handoff API reference](../handoff-api.md).
 
 ## Problem
 
@@ -57,11 +60,11 @@ RFC 9728 protected-resource metadata (`/.well-known/oauth-protected-resource`
 + path form), `WWW-Authenticate` challenges, the `/oauth/consent` consent
 page with a redirect-host allowlist, and **Connected apps** revocation in
 `/account` are implemented (see
-[`docs/claude-web-oauth.md`](./claude-web-oauth.md)). Hosted `paper_format`
-serves a remote variant (immediate `publish_paper`, no file-save), enforces
-a 2MB budget with an `html: ""` fallback, and requires `pdfPage` to name
-the graphic page. The Phase 0 PDF spike passed — Claude fetches the arXiv
-PDF with no upload, falling back to
+[`docs/internal/claude-web-oauth.md`](./claude-web-oauth.md)). Hosted
+`paper_format` serves a remote variant (immediate `publish_paper`, no
+file-save), enforces a 2MB budget with an `html: ""` fallback, and requires
+`pdfPage` to name the graphic page. The Phase 0 PDF spike passed — Claude
+fetches the arXiv PDF with no upload, falling back to
 `https://paper-reader-omega.vercel.app/api/pdf/arxiv/<id>` when arXiv
 rate-limits its fetcher.
 
@@ -85,47 +88,6 @@ paper-reader app
    └─ renders the existing components unchanged
 ```
 
-## Data contract
-
-Reuse the existing types in `src/lib/types.ts`; the renderer already consumes `ReaderPayload`:
-
-```ts
-interface ReaderPayload {
-  source: SourceId;              // stays "arxiv" in v1
-  sourceId: string;              // arXiv id
-  title: string;
-  authors: string[];
-  paragraphs: { id: string; html: string; mathTex: string[] }[];
-  figures: Figure[];
-  paraFigureMap: Record<string, string[]>; // paraId -> figureId[]
-}
-```
-
-### Contract rules the model must follow
-
-- `paragraphs[].html` uses only the tags allowed by `PARAGRAPH_SANITIZE` (`src/lib/paper.ts`): `a, b, i, em, strong, cite, sub, sup, code, span, br`. No styles, no ids, no scripts.
-- Inline math is emitted as `@@K{n}@@` placeholders; the raw TeX goes in `mathTex[n]`, in order. The existing client renders KaTeX, so this path is unchanged.
-- `paragraphs[].id` is `p1`, `p2`, …; `figures[].id` is `f1`, `f2`, ….
-- Each paragraph also carries a plain `text` field (input-only; used for the regex map and page alignment). It is not part of `ReaderPayload` and is dropped after validation.
-- Captions are copied **verbatim** from the paper. The model may add `explanation`, but must not invent numbers.
-- `paraFigureMap` may be produced by the model, but the server always **recomputes** it with `buildRegexFigureMap` so it stays deterministic and quote-safe. The model's map is only a fallback for captions that regex misses (e.g. "the chart below").
-- Text lengths are capped server-side per field (see [`docs/handoff-api.md`](./handoff-api.md)).
-
-### Figure source
-
-- **All clients (v1):** figures carry optional `pdfPage` + normalized `bbox`; the app renders the crop client-side with PDF.js from the streamed arXiv PDF. Nothing is uploaded or stored.
-- OpenCode can still rasterize pages locally to help the model read them, but that output is not uploaded.
-
-```ts
-interface Figure {
-  // ...existing fields...
-  pdfPage?: number;                          // 1-based page in the source PDF (streamed)
-  bbox?: [number, number, number, number];   // normalized x, y, w, h in [0,1]
-}
-```
-
-Precedence when rendering a figure: `tableHtml` -> `pdfPage` crop -> caption only. `imageUrl` remains for the deterministic HTML path and is rejected for BYOM in v1.
-
 ## Deliverables (OpenCode v1)
 
 ### Skill
@@ -142,14 +104,14 @@ Frontmatter:
 ```markdown
 ---
 name: paper-reader
-description: Use when the user wants to read a PDF-only, user-uploaded, or non-arXiv paper in Paper Reader, or regenerate a paper's figure explanations with their own model.
+description: Use when the user wants to read a PDF-only, user-uploaded, or non-arXiv paper in Paper Reader, or write “In short” figure notes with their own model.
 ---
 ```
 
 Skill flow:
 
 1. Detect input: a local PDF path, an arXiv ID, or a URL.
-2. If the paper has arXiv HTML, prefer the existing deterministic app (`/read/arxiv/<id>`) and only offer explanation backfill.
+2. If the paper has arXiv HTML, prefer the existing deterministic app (`/read/arxiv/<id>`) and only offer “In short” note backfill.
 3. Otherwise `read` the PDF (native attachment). If the provider cannot take PDFs, run `crop-figures.mjs` to emit per-page PNGs for reading; figure images are not uploaded.
 4. Emit the payload per the contract above, copying captions verbatim.
 5. Call `publish_paper(...)`; for raster figures set `pdfPage`/`bbox` so the app can crop from the streamed PDF.
@@ -165,7 +127,7 @@ Same code later exposed over two transports: **local stdio** (OpenCode, v1) and 
 | --- | --- |
 | `paper_format()` | Returns the JSON schema + a worked example so the model emits the right shape. |
 | `publish_paper({ arxivId, title, authors, paragraphs, figures, paraFigureMap? })` | Validates, sanitizes, creates an ephemeral handoff, returns `{ url }`. Idempotent per publisher + content hash. |
-| `publish_explanations(paperUrl, { f1: "…" })` | Writes an ephemeral gloss overlay (or updates a handoff). Replaces the OpenRouter call with the user's quota. |
+| `publish_explanations(paperUrl, { f1: "…" })` | Writes an ephemeral “In short” note overlay (or updates a handoff). Replaces the OpenRouter call with the user's quota. |
 | `fetch_arxiv_pdf(id)` *(optional)* | Returns the PDF as a resource so the user need not upload it. |
 
 OpenCode config (`opencode.json`):
@@ -187,22 +149,6 @@ OpenCode config (`opencode.json`):
 ```
 
 Restart OpenCode after adding the config; it is not hot-reloaded.
-
-## Ingest endpoint (server)
-
-See [`docs/handoff-api.md`](./handoff-api.md) for the concrete routes, payloads, TTLs, and errors. In short:
-
-New route, e.g. `POST /api/publish`:
-
-1. **Auth**: a deploy-issued bearer token identifying the publisher; rate-limit per token and IP.
-2. **Validate** shape and sizes: max paragraphs, max figure count, max bytes per field/overall.
-3. **Sanitize** every `paragraphs[].html` with `PARAGRAPH_SANITIZE` and every `tableHtml` with `TABLE_SANITIZE`. **Do not trust the model's HTML** — it is as untrusted as author-controlled LaTeX.
-4. **Recompute** `paraFigureMap` with `buildRegexFigureMap`; merge model-supplied mappings only for paragraphs the regex map misses.
-5. **Figures**: reject `imageUrl` in v1; accept `tableHtml` or `pdfPage`/`bbox` for client-side rendering from the streamed PDF.
-6. **Hand off, do not cache.** Store an ephemeral entry under an unguessable slug with a short TTL (1–6h) in a dedicated `handoff:` namespace. Never write the shared `paper:*` cache, and refuse the publish if deterministic HTML/ar5iv exists.
-7. **Return** `{ url }` pointing at the unlisted handoff (`/read/arxiv/<id>?h=<slug>` or `/r/<slug>`).
-
-No new source in v1: the paper stays `arxiv`, and the handoff is a transient overlay keyed by its slug, not a source route. The reader consults it only when the capability slug is present; without the slug the canonical route stays deterministic.
 
 ## Claude (v2)
 
@@ -231,24 +177,15 @@ Same contract; **a Custom GPT is not required**. Current options (as of 2026):
 
 Treat it as a port of the same contract, not a rewrite.
 
-## Security and abuse
-
-- **Sanitization is mandatory and server-side.** Model output never bypasses `sanitize-html`.
-- **No external image URLs** in v1; BYOM figures render from the streamed arXiv PDF, and the PDF endpoint stays same-origin.
-- **Rate limit** the publish and explanation routes (reuse `src/lib/ratelimit.ts`) and cap payload size.
-- **Short TTL + unguessable capability slug** keeps the no-accounts model intact; nothing is discoverable by paper ID. Reads are capability-only; mutations require the publisher token.
-- **User-initiated only.** The client calls our tool, never the reverse. Do not automate calls into consumer accounts.
-- **Do not log** payloads or PDF URLs with capability params; treat them as user content.
-
 ## Quality position
 
-- Keep the deterministic arXiv path as the primary source. BYOM is for PDF-only, non-arXiv, and user uploads.
+- Keep the deterministic arXiv path as the primary source. Agent Assist is for PDF-only, non-arXiv, and user uploads.
 - LLM extraction is best-effort; the validation + sanitization layer is what makes it safe to accept.
 - The single highest-ROI slice is `publish_explanations`: it removes the OpenRouter bill with no PDF work and reuses the existing deterministic extraction.
 
 ## Phasing
 
-1. **OpenCode explanation backfill** — skill + `publish_explanations` + publish route. Fastest win: eliminates the API token cost.
+1. **OpenCode figure-note backfill** — skill + `publish_explanations` + publish route. Fastest win: eliminates the API token cost.
 2. **OpenCode PDF ingestion** — `read`-based extraction + `crop-figures.mjs` + `pdfPage`/`bbox` figures + ephemeral handoff. Solves PDF-only papers.
 3. **Local MCP packaging** — publish `paper-reader-mcp` to npm, document `opencode.json` + skill install.
 4. **Claude v2** — remote HTTP transport, Agent Skill, `pdfPage`/`bbox` + PDF.js crop rendering.
@@ -259,7 +196,7 @@ Treat it as a port of the same contract, not a rewrite.
 - Handoff lifetime: short TTL (6h default, 24h cap).
 - Handoff sharing: capability link for reading; mutations require the publisher token. No IP binding.
 - Figures: no asset store in v1; render `pdfPage`/`bbox` crops from the streamed PDF.
-- Glosses: `?e=` overlay by default, optional `localStorage` mirror; inline for BYOM papers.
+- “In short” notes: `?e=` overlay by default, optional `localStorage` mirror; inline for Agent Assist papers.
 - Dedupe: publisher-scoped content hash.
 - Recheck: none in v1; short TTL plus the publish-time HTML check.
 

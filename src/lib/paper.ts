@@ -50,7 +50,7 @@ class ProviderFetchError extends Error {
 
 export class PaperHtmlUnavailableError extends Error {
   readonly code = "NO_HTML_AVAILABLE";
-  readonly docUrl = "/docs/pdf-only";
+  readonly docUrl = "/docs/agent-assist";
 
   constructor(readonly arxivId: string) {
     super(`No HTML reader is available for arXiv:${arxivId}.`);

@@ -353,12 +353,12 @@ export default function ReaderView({ source, sourceId, handoffSlug, glossSlug, l
               <div className="mx-auto mt-3 max-w-md rounded-xl border border-border bg-surface-raised px-4 py-3 text-sm leading-relaxed text-muted">
                 <p>
                   {showExpired
-                    ? `This was a private link to a PDF-only paper, read by someone's own AI model instead of Paper Reader's server. It expires after a few hours. To read the paper again, follow the guide to set up your own agent and create a fresh link.`
+                    ? `This was a private link to a PDF-only paper, read by the publisher's agent instead of Paper Reader's server. It expires after a few hours. To read the paper again, follow the guide to set up your own agent and create a fresh link.`
                     : error ?? "Something went wrong while opening this reading link."}
                 </p>
                 <p className="mt-3 flex flex-wrap items-center justify-center gap-3">
                   <Link
-                    href="/docs/pdf-only"
+                    href="/docs/agent-assist"
                     className="inline-flex items-center rounded-full border border-accent/30 bg-accent px-4 py-2 font-medium text-white transition-colors hover:bg-accent-strong"
                   >
                     See how to create a new link
@@ -378,12 +378,12 @@ export default function ReaderView({ source, sourceId, handoffSlug, glossSlug, l
               errorArxivId && (
                 <p className="mx-auto mt-3 max-w-md rounded-xl border border-border bg-surface-raised px-4 py-3 text-sm leading-relaxed text-muted">
                   arXiv:{errorArxivId} appears to be PDF-only. It can still be
-                  read with your own model.{" "}
+                  read with Agent Assist.{" "}
                   <Link
-                    href="/docs/pdf-only"
+                    href="/docs/agent-assist"
                     className="text-accent underline decoration-accent/40 underline-offset-2 hover:text-accent-strong"
                   >
-                    Read the PDF-only guide
+                    Read the Agent Assist guide
                   </Link>
                   .
                 </p>

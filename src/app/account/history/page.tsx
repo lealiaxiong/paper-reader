@@ -12,6 +12,7 @@ type Entry = {
   provenance: string | null;
   handoff_slug: string | null;
   librarySlug: string | null;
+  deleted: boolean;
   opened_at: string;
 };
 
@@ -20,6 +21,11 @@ function paperHref(e: Entry): string {
   if (e.librarySlug) return `${base}?d=${e.librarySlug}`;
   if (e.handoff_slug) return `${base}?h=${e.handoff_slug}`;
   return base;
+}
+
+function provenanceLabel(provenance: string | null): string | null {
+  if (!provenance) return null;
+  return provenance === "byom" ? "Agent Assist" : provenance;
 }
 
 export default function HistoryPage() {
@@ -83,16 +89,30 @@ export default function HistoryPage() {
           {entries.map((e) => (
             <li key={e.id} className="flex items-center gap-3 px-4 py-3">
               <div className="min-w-0 flex-1">
-                <Link
-                  href={paperHref(e)}
-                  className="block truncate font-reading text-[15px] font-medium text-foreground hover:text-accent"
-                >
-                  {e.title || e.paper_id}
-                  {e.librarySlug ? " ✓" : ""}
-                </Link>
+                {e.deleted ? (
+                  <span
+                    className="flex min-w-0 items-center gap-2 font-reading text-[15px] font-medium text-subtle"
+                    title="This paper was deleted from your library. Its history entry is kept for your records."
+                  >
+                    <span className="truncate">{e.title || e.paper_id}</span>
+                    <span className="shrink-0 rounded-full border border-border px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide">
+                      Deleted
+                    </span>
+                  </span>
+                ) : (
+                  <Link
+                    href={paperHref(e)}
+                    className="block truncate font-reading text-[15px] font-medium text-foreground hover:text-accent"
+                  >
+                    {e.title || e.paper_id}
+                    {e.librarySlug ? " ✓" : ""}
+                  </Link>
+                )}
                 <p className="text-xs text-subtle">
                   {e.source}:{e.paper_id}
-                  {e.provenance ? ` · ${e.provenance}` : ""}
+                  {provenanceLabel(e.provenance)
+                    ? ` · ${provenanceLabel(e.provenance)}`
+                    : ""}
                   {e.format ? ` · ${e.format}` : ""} ·{" "}
                   {new Date(e.opened_at).toLocaleString()}
                 </p>

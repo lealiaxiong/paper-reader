@@ -15,6 +15,40 @@ export interface HistoryInput {
   handoffSlug?: string | null;
 }
 
+export interface HistoryRow {
+  id: string;
+  source: string;
+  paper_id: string;
+  title: string;
+  format: string | null;
+  provenance: string | null;
+  handoff_slug: string | null;
+  opened_at: string;
+}
+
+export interface HistoryEntry extends HistoryRow {
+  /** The user's current durable library copy, when one exists. */
+  librarySlug: string | null;
+  /**
+   * True for an agent-published paper whose library copy was deleted (and
+   * which has no surviving handoff link). The history row is kept for the
+   * user's records, but there is nothing left to open.
+   */
+  deleted: boolean;
+}
+
+export function resolveHistoryEntry(
+  row: HistoryRow,
+  librarySlug: string | null,
+): HistoryEntry {
+  return {
+    ...row,
+    librarySlug,
+    deleted:
+      row.provenance === "byom" && !librarySlug && !row.handoff_slug,
+  };
+}
+
 /** Auto-record a read (upsert on (user, source, paper)). */
 export async function recordHistory(
   userId: string,
@@ -51,16 +85,7 @@ export async function listHistory(userId: string, limit = 100) {
     .order("opened_at", { ascending: false })
     .limit(limit);
   if (error) return { error: "query" as const };
-  const rows = (data ?? []) as {
-    id: string;
-    source: string;
-    paper_id: string;
-    title: string;
-    format: string | null;
-    provenance: string | null;
-    handoff_slug: string | null;
-    opened_at: string;
-  }[];
+  const rows = (data ?? []) as HistoryRow[];
   // Durable library links take precedence over ephemeral handoffs, so
   // history deep-links stay valid after the handoff TTL expires.
   const arxivIds = [
@@ -82,10 +107,9 @@ export async function listHistory(userId: string, limit = 100) {
     }
   }
   return {
-    data: rows.map((r) => ({
-      ...r,
-      librarySlug: libById.get(r.paper_id) ?? null,
-    })),
+    data: rows.map((r) =>
+      resolveHistoryEntry(r, libById.get(r.paper_id) ?? null),
+    ),
   };
 }
 

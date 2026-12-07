@@ -1,9 +1,9 @@
 ---
 name: paper-reader
-description: Use when the user wants to read a PDF-only paper in Paper Reader, regenerate a paper's figure explanations with their own model, or wants an invented worked-example payload for testing. This skill extracts a paper with the user's model and publishes it through Paper Reader; the server never parses the PDF.
+description: Use when the user wants to read a PDF-only paper in Paper Reader, write “In short” figure notes with their own model, or wants an invented worked-example payload for testing. This skill extracts a paper with the user's agent and publishes it through Paper Reader; the server never parses the PDF.
 ---
 
-# Paper Reader: bring your own model
+# Paper Reader: Agent Assist
 
 ## Start
 
@@ -63,28 +63,27 @@ The script tries `pdftoppm`, then `mutool`, then `pdfimages`. It writes one PNG 
   it for stable sharing/citation over the expiring `?h=` link. The tool
   already surfaces it as `saved to library: …`; pass that URL to the user.
 
-## Regenerating explanations
+## Writing “In short” figure notes
 
-Use this when the user asks for figure or table explanations (or asks to
-replace the server's explanations with their model's). Prefer the
-deterministic reader: load `/read/arxiv/<id>`, use each figure or table's
-caption plus the paragraphs that cite it (from the reader's figure rail —
-tables share the same `f1`, `f2`, … ids as figures, with `kind: "table"`),
-and write glosses keyed by figure/table id.
+Use this when the user asks for figure or table notes (or asks to replace the
+server's notes with their model's). Prefer the deterministic reader: load
+`/read/arxiv/<id>`, use each figure or table's caption plus the paragraphs
+that cite it (from the reader's figure rail — tables share the same `f1`,
+`f2`, … ids as figures, with `kind: "table"`), and write notes keyed by
+figure/table id.
 
 - One or two plain-English sentences per figure or table; plain text only, at
   most 500 characters. Never invent numbers beyond the caption and citing text.
-- Call `publish_explanations` with the paper's URL, the glosses map, and a
+- Call `publish_explanations` with the paper's URL, the notes map, and a
   `client` object identifying you (`name`, `model`, `skillVersion`), e.g.
   `publish_explanations("<paperUrl>", { "f1": "…" }, { "name": "<agent>", "model": "<your model>" })`.
-  For a BYOM paper, pass its `/read/arxiv/<id>?h=<slug>` URL so the glosses
-  update the handoff in place. The reader credits these notes as
+  For an Agent Assist paper, pass its `/read/arxiv/<id>?h=<slug>` URL so the
+  notes update the handoff in place. The reader credits these notes as
   "In short notes provided by <your model>".
 - Return the URL the tool gives you: `/read/arxiv/<id>?e=<slug>` for an
   overlay (or the same `?h=` URL for a handoff update). Tell the user it
-  expires like other capability links. Glosses replace the server's
-  explanations for those figures at render time; the paragraphs and figure
-  map are unchanged.
+  expires like other capability links. Notes replace the server's notes for
+  those figures at render time; the paragraphs and figure map are unchanged.
 
 ## Invented example
 

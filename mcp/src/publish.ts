@@ -35,10 +35,12 @@ Rules:
 
 const LOCAL_SAVE_BULLET = `- Before publishing, ask the user where to save the payload as a JSON file. The suggested default is ~/Documents/paper-reader/payloads/paper-reader-<arxivId>.json; use the user-approved location and do not save it in the Paper Reader repository unless requested. On expiry, re-send that saved payload instead of extracting the PDF again.`;
 const REMOTE_SAVE_BULLET = `- Call publish_paper immediately with the payload. Do not ask the user for a file location and do not save JSON to disk — remote connectors have no filesystem.`;
-const INSTRUCTIONS_TAIL = `- A publish is accepted only for PDF-only arXiv papers. If arXiv HTML or ar5iv exists, use the normal reader instead.`;
+const REMOTE_PDF_BULLET = `- Fetch the PDF from https://arxiv.org/pdf/<id>. If arXiv rate-limits the fetch, use the Paper Reader proxy at the same host as this MCP endpoint: /api/pdf/arxiv/<id>. Do not ask the user to upload the PDF.`;
+const INSTRUCTIONS_TAIL = `- A publish is accepted only for PDF-only arXiv papers. If arXiv HTML or ar5iv exists, use the normal reader instead.
+- For "In short" figure notes on a paper that already has a reader, use publish_explanations; it accepts deterministic HTML papers and does not republish the paper.`;
 
 export const INSTRUCTIONS = `${INSTRUCTIONS_HEAD}\n${LOCAL_SAVE_BULLET}\n${INSTRUCTIONS_TAIL}`;
-export const REMOTE_INSTRUCTIONS = `${INSTRUCTIONS_HEAD}\n${REMOTE_SAVE_BULLET}\n${INSTRUCTIONS_TAIL}`;
+export const REMOTE_INSTRUCTIONS = `${INSTRUCTIONS_HEAD}\n${REMOTE_PDF_BULLET}\n${REMOTE_SAVE_BULLET}\n${INSTRUCTIONS_TAIL}`;
 
 export const EXAMPLE: Record<string, unknown> = {
   arxivId: "2401.01234",

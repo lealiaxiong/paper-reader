@@ -1,18 +1,20 @@
 # Ephemeral handoff API
 
-Status: implemented for publish/handoff/explanations. Companion to `docs/bring-your-own-model.md`. v1 is arXiv-only and pre-accounts: BYOM results are delivered through short-lived, unlisted capability links; the shared `paper:*` cache is never written, no PDFs are stored, and no figure assets are stored.
+Status: implemented for publish/handoff/explanations. Companion to `docs/agent-assist.md`. v1 is arXiv-only and pre-accounts: Agent Assist results are delivered through short-lived, unlisted capability links; the shared `paper:*` cache is never written, no PDFs are stored, and no figure assets are stored.
+
+Naming: this document uses **Agent Assist** and **“In short” notes** for the feature. Wire values, env vars, and storage keys still use the legacy `byom`/`gloss` identifiers (for example `provenance: "byom"`, `ENABLE_BYOM_INGEST`, `GET /api/gloss/<slug>`) for compatibility.
 
 ## Goals
 
 - Accept a model-produced payload from a user's agent, validate and sanitize it, and expose it at a reader URL.
-- Keep BYOM strictly out of the deterministic cache and out of the paper-ID namespace.
+- Keep Agent Assist strictly out of the deterministic cache and out of the paper-ID namespace.
 - Expire everything automatically, with no accounts and no background jobs required for correctness.
 - Render figures from the public arXiv PDF via `pdfPage`/`bbox`, so there is nothing to upload or clean up.
 - Never store PDFs; stream them on demand.
 
 ## Non-goals
 
-- Durable or shareable public BYOM pages (that is post-accounts).
+- Durable or shareable public Agent Assist pages (that is post-accounts).
 - Non-arXiv sources, private uploads, or server-side PDF parsing.
 - Storing figure crops or any binary assets in v1.
 - Pretty URLs or discoverability by arXiv ID.
@@ -25,11 +27,11 @@ Status: implemented for publish/handoff/explanations. Companion to `docs/bring-y
 | `GET` | `/api/handoff/<slug>` | Return the sanitized `ReaderPayload` + metadata. |
 | `GET` | `/api/library/<slug>` | Return a durable library snapshot (`?d=`), no TTL. |
 | `POST` | `/api/library/<slug>/fork` | Fork a snapshot into the caller's own library. |
-| `POST` | `/api/explanations` | Attach glosses to a handoff, or create an overlay. |
-| `GET` | `/api/gloss/<slug>` | Return an overlay's glosses. |
+| `POST` | `/api/explanations` | Attach “In short” notes to a handoff, or create an overlay. |
+| `GET` | `/api/gloss/<slug>` | Return an overlay's “In short” notes. |
 | `DELETE` | `/api/handoff/<slug>` | Takedown (publisher or admin token only). |
 | `GET` | `/read/arxiv/<id>?h=<slug>` | Render page from the handoff. |
-| `GET` | `/read/arxiv/<id>?e=<slug>` | Render deterministic page + gloss overlay. |
+| `GET` | `/read/arxiv/<id>?e=<slug>` | Render deterministic page + “In short” note overlay. |
 | `GET` | `/api/pdf/arxiv/<id>` | Stream the public arXiv PDF (no persistence). |
 
 ## Authentication and ownership
@@ -203,7 +205,7 @@ Do **not** strip `h` from the URL in v1: keeping it makes reload and in-TTL shar
 - Strip `h`/`e` from access logs, analytics, and any outbound links.
 - Never put `h` in canonical/OG metadata.
 
-The same page accepts `?e=<glossSlug>` to merge an explanation overlay onto the deterministic payload. `h` and `e` may coexist.
+The same page accepts `?e=<glossSlug>` to merge an “In short” note overlay onto the deterministic payload. `h` and `e` may coexist.
 
 ## `POST /api/explanations`
 
@@ -219,10 +221,10 @@ interface ExplanationsRequest {
 
 - **Handoff mode (`slug`):** verify the slug exists and the caller's `publisherId` matches; update `figures[].explanation` in place; TTL unchanged.
 - **Overlay mode (`arxivId`):** create `gloss:v1:<glossSlug>` with a short TTL and return `{ url: "/read/arxiv/<id>?e=<glossSlug>", expiresAt }`. The page merges it at render time; `paper:*` is untouched. This is the default for deterministic HTML papers.
-- The app may also mirror glosses into `localStorage` keyed by arXiv ID on first view, so they survive overlay expiry. The overlay remains the reliable, cross-device path.
-- Glosses are plain text: strip control characters and HTML, cap at 500 chars each, and ignore ids that do not exist in the payload.
+- The app may also mirror “In short” notes into `localStorage` keyed by arXiv ID on first view, so they survive overlay expiry. The overlay remains the reliable, cross-device path.
+- Notes are plain text: strip control characters and HTML, cap at 500 chars each, and ignore ids that do not exist in the payload.
 - Never allow an explanation write to change paragraphs, figures' captions, or `paraFigureMap`.
-- For BYOM PDF papers, prefer putting glosses directly in `figures[].explanation` at publish time; no overlay is needed.
+- For Agent Assist PDF papers, prefer putting “In short” notes directly in `figures[].explanation` at publish time; no overlay is needed.
 
 ## PDF streaming
 
@@ -255,7 +257,7 @@ Errors return `{ error: { code, message, details? } }`.
 
 - **Capability URLs are the secret.** Short TTL, no index, no referrer, log redaction, no discovery by paper ID.
 - **Model output is hostile.** Schema validation, allowlist sanitization, recomputed map, size caps, and rejection of external image URLs are mandatory.
-- **No binaries, no storage sprawl.** Figures render from the public PDF; the only BYOM persistence is the capped JSON payload and optional gloss overlay.
+- **No binaries, no storage sprawl.** Figures render from the public PDF; the only Agent Assist persistence is the capped JSON payload and optional “In short” note overlay.
 - **No payload logging.** Treat payloads as user content; do not train on them.
 - **Abuse controls.** Per-token and per-IP rate limits; TTL caps storage; publisher-scoped hash dedupe.
 - **Takedown.** `DELETE /api/handoff/<slug>` from the owning publisher or an admin removes the record (and a matching `gloss:` overlay); the same check uses the stored `publisherId`. Bumping the schema version (`v2`) is the blunt instrument.
@@ -276,7 +278,7 @@ Errors return `{ error: { code, message, details? } }`.
 
 1. **Binding:** capability link for reading; publisher token for mutations. No IP binding. A per-handoff secret is unnecessary while tokens are per-publisher.
 2. **Assets:** no asset store in v1. Figures use `pdfPage`/`bbox` rendered from the streamed PDF. Revisit blob storage only when non-arXiv or private uploads arrive.
-3. **Gloss default:** `?e=` overlay, with an optional `localStorage` mirror; glosses inline in the handoff for BYOM papers.
+3. **“In short” notes default:** `?e=` overlay, with an optional `localStorage` mirror; notes inline in the handoff for Agent Assist papers.
 4. **Dedupe:** publisher-scoped hash dedupe. Different publishers never share a slug or lifetime.
 5. **Recheck:** none in v1. Short TTL plus the skill's publish-time HTML check bounds staleness.
 

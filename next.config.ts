@@ -33,6 +33,20 @@ const nextConfig: NextConfig = {
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },
+  async redirects() {
+    return [
+      {
+        source: "/docs",
+        destination: "/docs/agent-assist",
+        permanent: false,
+      },
+      {
+        source: "/docs/pdf-only",
+        destination: "/docs/agent-assist",
+        permanent: true,
+      },
+    ];
+  },
   turbopack: {
     rules: {
       "*.css": {

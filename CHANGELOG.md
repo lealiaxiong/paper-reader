@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 While the project is in `0.x`, breaking user-facing changes may ship in a minor
 release.
 
+## [0.10.4] - 2026-12-06
+
+### Changed
+
+- Renamed the BYOM feature to **Agent Assist** across user-facing docs and
+  in-app guides. Agent Assist covers two use cases: PDF-only papers and
+  “In short” figure notes. Wire values, env vars, and storage keys keep their
+  legacy `byom`/`gloss` identifiers; `/docs/pdf-only` redirects to the new
+  `/docs/agent-assist` guide.
+
+### Fixed
+
+- Deleting an Agent Assist paper from the library no longer leaves a dead
+  link in reading history. The history entry stays for the record, is marked
+  **Deleted**, and is no longer clickable.
+
 ## [0.10.3] - 2026-12-06
 
 ### Fixed
@@ -16,7 +32,7 @@ release.
   when floats split them. Local and remote variants both carry the rule.
 - Documentation: README gains an end-to-end “Using AI services to parse
   papers” guide (OpenCode, Claude Desktop/Code, Claude web, ChatGPT
-  Desktop) and `docs/bring-your-own-model.md` reflects shipped M10c
+  Desktop) and `docs/agent-assist.md` reflects shipped M10c
   discovery.
 
 ## [0.10.2] - 2026-12-05
@@ -274,6 +290,7 @@ updated, tests pass, and the production deployment is verified. Each release
 gets an annotated git tag (`vX.Y.Z`) and a GitHub Release with concise release
 notes; the changelog remains the complete record.
 
+[0.10.4]: https://github.com/lealiaxiong/paper-reader/releases/tag/v0.10.4
 [0.10.3]: https://github.com/lealiaxiong/paper-reader/releases/tag/v0.10.3
 [0.10.2]: https://github.com/lealiaxiong/paper-reader/releases/tag/v0.10.2
 [0.10.1]: https://github.com/lealiaxiong/paper-reader/releases/tag/v0.10.1

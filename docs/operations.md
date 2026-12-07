@@ -7,7 +7,7 @@ Variables and **redeploy** (client-visible flags are baked at build time).
 
 | Flag | Effect when `false` | Path it protects |
 |---|---|---|
-| `ENABLE_BYOM_INGEST` | `/api/publish` + `/api/explanations` return `503 PUBLISH_DISABLED` | BYOM ingest (publish, glosses, library writes) |
+| `ENABLE_BYOM_INGEST` | `/api/publish` + `/api/explanations` return `503 PUBLISH_DISABLED` | Agent Assist ingest (publish, “In short” notes, library writes). The env var keeps its legacy name. |
 | `NEXT_PUBLIC_ENABLE_PDF_PANE` | PDF button + pane hidden | M5 PDF pane + lightbox |
 | `ENABLE_UPLOADS` | reserved for M7 | Private uploads |
 | `ENABLE_SERVER_PDF` | reserved for M8 | Server-side PDF fallback |
@@ -16,10 +16,11 @@ Anonymous reading (`/`, `/read/arxiv/<id>`) never depends on these flags.
 
 ## Incident response
 
-- **Stop BYOM writes** (bad payload, abuse): set `ENABLE_BYOM_INGEST=false`,
-  redeploy. Reading, handoffs, library, and glosses already written keep
-  working until they expire. Check `/api/stats` (`byom.publishFail`,
-  `sanitizeRejections`) to confirm the failure mode.
+- **Stop Agent Assist writes** (bad payload, abuse): set
+  `ENABLE_BYOM_INGEST=false`, redeploy. Reading, handoffs, library, and
+  “In short” notes already written keep working until they expire. Check
+  `/api/stats` (`byom.publishFail`, `sanitizeRejections`) to confirm the
+  failure mode. Stats keys keep their legacy `byom` names.
 - **Stop the PDF pane** (worker breakage): set
   `NEXT_PUBLIC_ENABLE_PDF_PANE=false`, redeploy. Text + figures unaffected.
 - **Take down one paper:** `DELETE /api/handoff/<slug>` or
@@ -41,7 +42,7 @@ Anonymous reading (`/`, `/read/arxiv/<id>`) never depends on these flags.
 ## Retention & takedown
 
 - **Deterministic cache:** 24h TTL (`src/lib/cache.ts`), versioned keys.
-- **Handoffs + gloss overlays:** `HANDOFF_TTL_SECONDS` (default 6h).
+- **Handoffs + “In short” note overlays:** `HANDOFF_TTL_SECONDS` (default 6h).
 - **Durable library (`byom_entries`):** pinned until the owner deletes the
   entry or the account.
 - **History/tokens:** pinned until removed, cleared, or account deletion.
@@ -54,7 +55,7 @@ Anonymous reading (`/`, `/read/arxiv/<id>`) never depends on these flags.
   bodies, capability slugs in URLs beyond the API path, or PDF bytes
   (verify with `grep -rn "console\\." src/app src/lib` and the stats/anonymity
   tests).
-- BYOM payloads, gloss overlays, and uploads are user content: no training,
+- Agent Assist payloads, “In short” note overlays, and uploads are user content: no training,
   retention bounded by the table above, deletion cascades (history, tokens,
   library entries) on account delete.
 - `/api/stats` requires `STATS_TOKEN` (Bearer) — never in query strings.

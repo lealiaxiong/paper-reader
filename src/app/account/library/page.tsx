@@ -51,7 +51,7 @@ export default function LibraryPage() {
       <Link href="/account" className="text-xs text-subtle hover:text-foreground">← Account</Link>
       <h1 className="mt-4 font-reading text-3xl font-semibold">Your library</h1>
       <p className="mt-2 text-[15px] leading-relaxed text-muted">
-        PDF-only papers parsed by your model live here until you delete them.
+        PDF-only papers parsed with Agent Assist live here until you delete them.
         Shared links stop working when you delete an entry; copies others
         saved stay with them.
       </p>

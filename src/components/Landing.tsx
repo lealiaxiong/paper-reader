@@ -44,13 +44,15 @@ export default function Landing({ onExample }: Props) {
                 </button>
               ))}
             </div>
-            <p className="mt-4 text-[13px] text-subtle">
-              Paper only available as a PDF?{" "}
+            <p className="mt-4 max-w-md text-[13px] leading-relaxed text-subtle">
+              <span className="font-medium text-muted">Agent Assist</span> uses
+              your own AI agent for PDF-only papers and for “In short” figure
+              notes.{" "}
               <Link
-                href="/docs/pdf-only"
+                href="/docs/agent-assist"
                 className="text-accent underline decoration-accent/40 underline-offset-2 hover:text-accent-strong"
               >
-                Read it with your own model
+                Learn how
               </Link>
               .
             </p>
