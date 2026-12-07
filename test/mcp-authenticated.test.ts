@@ -32,8 +32,28 @@ describe("hosted MCP route (authenticated)", () => {
       result?: { tools?: { name: string }[] };
     };
     expect(body.result?.tools?.map((t) => t.name)).toEqual(
-      expect.arrayContaining(["paper_format", "publish_paper", "publish_explanations"]),
+      expect.arrayContaining([
+        "paper_format",
+        "find_library_paper",
+        "publish_paper",
+        "publish_explanations",
+      ]),
     );
+  });
+
+  it("answers find_library_paper via tools/call", async () => {
+    const res = await post({
+      jsonrpc: "2.0",
+      id: 3,
+      method: "tools/call",
+      params: { name: "find_library_paper", arguments: { arxivId: "2401.01234" } },
+    });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as {
+      result?: { content?: { text?: string }[]; isError?: boolean };
+    };
+    expect(body.result?.isError).toBe(false);
+    expect(body.result?.content?.[0]?.text).toBe("Not in library: 2401.01234");
   });
 
   it("answers paper_format via tools/call", async () => {

@@ -15,7 +15,9 @@ user's quota:
 2. **“In short” figure notes.** The agent writes 1–2 sentence plain-English
    notes for a paper's figures and tables — including papers Paper Reader
    already parsed deterministically. Notes arrive as a short-lived overlay
-   (`?e=`) or inline on an agent-parsed paper.
+   (`?e=`) or inline on an agent-parsed paper; `publish_explanations` can
+   update an existing handoff (`?h=`) or owned durable library copy (`?d=`)
+   in place.
 
 Both jobs use the same three MCP tools — `paper_format`, `publish_paper`, and
 `publish_explanations` — against `POST /api/publish` and

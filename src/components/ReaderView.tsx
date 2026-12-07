@@ -178,11 +178,11 @@ export default function ReaderView({ source, sourceId, handoffSlug, glossSlug, l
 
         if (!payload.data) throw new Error("The paper payload is missing.");
 
-        // BYOM handoff papers carry their own explanations inline; attribute
-        // them to the publisher's model, not Muse Ember.
+        // Agent Assist handoff/library papers carry their own explanations
+        // inline; attribute them to the publisher's model, not Muse Ember.
         let rendered: ReaderPayload = payload.data;
         if (
-          handoffSlug &&
+          (handoffSlug || librarySlug) &&
           rendered.figures.some((f) => f.explanation) &&
           rendered.explanationSource !== "byom"
         ) {

@@ -92,8 +92,9 @@ PUBLISH_TOKENS='your-publisher-token' npm run dev
 ## Tools
 
 - `paper_format`: returns the publish JSON Schema and a worked example.
+- `find_library_paper`: checks the signed-in account’s durable library for an arXiv ID and returns the existing `?d=` URL when found.
 - `publish_paper`: posts a payload to `POST /api/publish` and returns the ephemeral reader URL. With an account-issued key it also returns a durable `?d=` library URL (`saved to library: …`).
-- `publish_explanations`: posts “In short” figure notes to `POST /api/explanations` for a paper URL and returns its ephemeral reader URL (overlay `?e=`, or the same `?h=` URL when updating an Agent Assist handoff in place).
+- `publish_explanations`: posts “In short” figure notes to `POST /api/explanations` for a paper URL and returns its reader URL (overlay `?e=`, the same `?h=` URL when updating an Agent Assist handoff in place, or the same `?d=` URL when updating an owned durable library copy in place).
 
 ## Compatibility
 
@@ -102,6 +103,8 @@ PUBLISH_TOKENS='your-publisher-token' npm run dev
 `pdfPage`/`bbox` figure crops) and only needs the hosted deployment's
 `POST /api/publish` contract. The 0.3.x line adds `publish_explanations`
 (`POST /api/explanations`, “In short” note overlays `?e=`) against the same contract.
+The 0.4.x line adds `find_library_paper` and in-place “In short” updates for
+durable `?d=` library links.
 Payload evolution stays additive: a newer tools
 release keeps working against an older hosted deployment, and the app rejects
 unknown fields rather than silently accepting schema drift.

@@ -36,8 +36,9 @@ Rules:
 const LOCAL_SAVE_BULLET = `- Before publishing, ask the user where to save the payload as a JSON file. The suggested default is ~/Documents/paper-reader/payloads/paper-reader-<arxivId>.json; use the user-approved location and do not save it in the Paper Reader repository unless requested. On expiry, re-send that saved payload instead of extracting the PDF again.`;
 const REMOTE_SAVE_BULLET = `- Call publish_paper immediately with the payload. Do not ask the user for a file location and do not save JSON to disk — remote connectors have no filesystem.`;
 const REMOTE_PDF_BULLET = `- Fetch the PDF from https://arxiv.org/pdf/<id>. If arXiv rate-limits the fetch, use the Paper Reader proxy at the same host as this MCP endpoint: /api/pdf/arxiv/<id>. Do not ask the user to upload the PDF.`;
-const INSTRUCTIONS_TAIL = `- A publish is accepted only for PDF-only arXiv papers. If arXiv HTML or ar5iv exists, use the normal reader instead.
-- For "In short" figure notes on a paper that already has a reader, use publish_explanations; it accepts deterministic HTML papers and does not republish the paper.`;
+const INSTRUCTIONS_TAIL = `- Before parsing a PDF or adding "In short" notes, call find_library_paper with the arXiv ID; if it returns found: true, reuse that ?d= URL instead of republishing.
+- A publish is accepted only for PDF-only arXiv papers. If arXiv HTML or ar5iv exists, use the normal reader instead.
+- For "In short" figure notes on a paper that already has a reader, use publish_explanations; it accepts deterministic HTML papers, updates an Agent Assist handoff in place for ?h= URLs, and updates an owned durable library copy in place for ?d= URLs.`;
 
 export const INSTRUCTIONS = `${INSTRUCTIONS_HEAD}\n${LOCAL_SAVE_BULLET}\n${INSTRUCTIONS_TAIL}`;
 export const REMOTE_INSTRUCTIONS = `${INSTRUCTIONS_HEAD}\n${REMOTE_PDF_BULLET}\n${REMOTE_SAVE_BULLET}\n${INSTRUCTIONS_TAIL}`;
@@ -268,7 +269,9 @@ export function formatPaperFormat(options?: { surface?: "local" | "remote" }): s
 export interface ExplanationsResult {
   slug: string;
   url: string;
-  expiresAt: string;
+  expiresAt?: string;
+  updatedAt?: string;
+  durable?: boolean;
   updated?: boolean;
 }
 
@@ -278,15 +281,28 @@ export interface PublishExplanationsInput {
   client?: { name?: string; model?: string; skillVersion?: string };
 }
 
+export interface LibraryPaperResult {
+  found: boolean;
+  slug?: string;
+  url?: string;
+  arxivId: string;
+  title?: string;
+  updatedAt?: string;
+  hasNotes?: boolean;
+  explainedFigureIds?: string[];
+}
+
 /**
  * Parse a Paper Reader paper URL into the explanations-ingest addressing:
- * `?h=<slug>` means attach to that handoff; otherwise the arXiv id in
- * `/read/arxiv/<id>` gets an overlay. Accepts a full URL or a path.
+ * `?h=<slug>` means update that handoff; `?d=<slug>` means update that
+ * durable library copy; otherwise the arXiv id in `/read/arxiv/<id>` gets
+ * an overlay. Accepts a full URL or a path.
  */
 export function parsePaperUrl(paperUrl: string): {
   arxivId?: string;
   slug?: string;
   eSlug?: string;
+  librarySlug?: string;
 } {
   let url: URL;
   try {
@@ -299,7 +315,55 @@ export function parsePaperUrl(paperUrl: string): {
   if (!arxivId) throw new Error("paperUrl must be a Paper Reader /read/arxiv/<id> URL");
   const h = url.searchParams.get("h") ?? undefined;
   const e = url.searchParams.get("e") ?? undefined;
-  return { arxivId, ...(h ? { slug: h } : {}), ...(e ? { eSlug: e } : {}) };
+  const d = url.searchParams.get("d") ?? undefined;
+  return {
+    arxivId,
+    ...(h ? { slug: h } : {}),
+    ...(e ? { eSlug: e } : {}),
+    ...(d ? { librarySlug: d } : {}),
+  };
+}
+
+/**
+ * Owner-scoped lookup for an existing durable library copy. Only the signed-in
+ * account's saved papers are considered; a `found: false` result means the
+ * agent should publish (or create an overlay) instead of assuming a `?d=` link.
+ */
+export async function findLibraryPaper(
+  config: ClientConfig,
+  arxivId: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<LibraryPaperResult> {
+  const qs = new URLSearchParams({ arxivId });
+  const res = await fetchImpl(`${config.baseUrl}/api/library?${qs.toString()}`, {
+    method: "GET",
+    headers: {
+      authorization: `Bearer ${config.token}`,
+      accept: "application/json",
+    },
+    signal: AbortSignal.timeout(60_000),
+  });
+
+  const body: unknown = await res.json().catch(() => null);
+  const error = body && typeof body === "object" && "error" in body
+    ? (body as { error?: PublishError }).error
+    : undefined;
+  const hasResultShape = body && typeof body === "object" && "found" in body && "arxivId" in body;
+  if (!res.ok || !hasResultShape) {
+    throw new Error(
+      `${errorMessage(body, res.status)}${
+        error?.code ? ` [${error.code}]` : ""
+      }`,
+    );
+  }
+  const result = body as LibraryPaperResult;
+  if (typeof result.found !== "boolean" || typeof result.arxivId !== "string") {
+    throw new Error("Paper Reader library response was malformed");
+  }
+  if (result.found && (typeof result.slug !== "string" || typeof result.url !== "string")) {
+    throw new Error("Paper Reader library response was malformed");
+  }
+  return result;
 }
 
 export async function publishExplanations(
@@ -307,11 +371,15 @@ export async function publishExplanations(
   input: PublishExplanationsInput,
   fetchImpl: typeof fetch = fetch,
 ): Promise<ExplanationsResult> {
-  const { arxivId, slug } = parsePaperUrl(input.paperUrl);
+  const { arxivId, slug, librarySlug } = parsePaperUrl(input.paperUrl);
   const payload: Record<string, unknown> = { explanations: input.explanations };
   if (input.client) payload.client = input.client;
   if (slug) {
+    // A URL with both ?h= and ?d= resolves to the handoff, matching the reader.
     payload.slug = slug;
+    payload.arxivId = arxivId;
+  } else if (librarySlug) {
+    payload.librarySlug = librarySlug;
     payload.arxivId = arxivId;
   } else {
     payload.arxivId = arxivId;

@@ -7,6 +7,7 @@ import {
   EXAMPLE,
   SCHEMA,
   configFromEnv,
+  findLibraryPaper,
   formatPaperFormat,
   parsePaperUrl,
   publishExplanations,
@@ -219,6 +220,11 @@ describe("publishExplanations", () => {
     expect(
       parsePaperUrl("/read/arxiv/2401.01234?e=BBBBBBBBBBBBBBBBBBBBBBBB"),
     ).toEqual({ arxivId: "2401.01234", eSlug: "BBBBBBBBBBBBBBBBBBBBBBBB" });
+    expect(
+      parsePaperUrl(
+        "https://paper-reader.example/read/arxiv/2401.01234?d=CCCCCCCCCCCCCCCCCCCCCCCC",
+      ),
+    ).toEqual({ arxivId: "2401.01234", librarySlug: "CCCCCCCCCCCCCCCCCCCCCCCC" });
     expect(() => parsePaperUrl("https://example.com/other")).toThrow(
       "/read/arxiv",
     );
@@ -246,6 +252,30 @@ describe("publishExplanations", () => {
     });
   });
 
+  it("sends the library slug when the URL carries ?d=", async () => {
+    const fetchFn = fakeFetch({
+      slug: "CCCCCCCCCCCCCCCCCCCCCCCC",
+      url: "http://localhost:3000/read/arxiv/2401.01234?d=CCCCCCCCCCCCCCCCCCCCCCCC",
+      updatedAt: "2026-01-01T00:00:00.000Z",
+      durable: true,
+      updated: true,
+    });
+    const result = await publishExplanations(config, {
+      paperUrl:
+        "http://localhost:3000/read/arxiv/2401.01234?d=CCCCCCCCCCCCCCCCCCCCCCCC",
+      explanations: { f1: "Short gloss." },
+    });
+    expect(result.url).toContain("?d=");
+    expect(result.durable).toBe(true);
+    const call = (fetchFn as unknown as { mock: { calls: unknown[][] } })
+      .mock.calls[0] as [string, RequestInit];
+    expect(JSON.parse(call[1].body as string)).toEqual({
+      arxivId: "2401.01234",
+      librarySlug: "CCCCCCCCCCCCCCCCCCCCCCCC",
+      explanations: { f1: "Short gloss." },
+    });
+  });
+
   it("sends the handoff slug when the URL carries ?h=", async () => {
     const fetchFn = fakeFetch({
       slug: "AAAAAAAAAAAAAAAAAAAAAAAA",
@@ -265,6 +295,43 @@ describe("publishExplanations", () => {
       slug: "AAAAAAAAAAAAAAAAAAAAAAAA",
       explanations: { f1: "Short gloss." },
     });
+  });
+});
+
+describe("findLibraryPaper", () => {
+  const config = { baseUrl: "http://localhost:3000", token: "secret" };
+
+  it("returns the existing durable link when found", async () => {
+    const fetchFn = fakeFetch({
+      found: true,
+      slug: "CCCCCCCCCCCCCCCCCCCCCCCC",
+      url: "http://localhost:3000/read/arxiv/2401.01234?d=CCCCCCCCCCCCCCCCCCCCCCCC",
+      arxivId: "2401.01234",
+      title: "A Test Paper",
+      updatedAt: "2026-12-01T00:00:00.000Z",
+      hasNotes: true,
+      explainedFigureIds: ["f1"],
+    }, 200, true);
+
+    const result = await findLibraryPaper(config, "2401.01234");
+    expect(result.found).toBe(true);
+    expect(result.url).toContain("?d=");
+    expect(result.hasNotes).toBe(true);
+    const call = (fetchFn as unknown as { mock: { calls: unknown[][] } })
+      .mock.calls[0] as [string, RequestInit];
+    expect(call[0]).toBe(
+      "http://localhost:3000/api/library?arxivId=2401.01234",
+    );
+    expect(call[1].headers).toEqual(
+      expect.objectContaining({ authorization: "Bearer secret" }),
+    );
+  });
+
+  it("returns found: false instead of a link", async () => {
+    fakeFetch({ found: false, arxivId: "2401.01234" }, 200, true);
+
+    const result = await findLibraryPaper(config, "2401.01234");
+    expect(result).toEqual({ found: false, arxivId: "2401.01234" });
   });
 });
 

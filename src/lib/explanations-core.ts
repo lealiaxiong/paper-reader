@@ -9,13 +9,19 @@ import {
   SLUG_PATTERN,
   updateHandoffExplanations,
 } from "@/lib/handoff";
+import {
+  getByomEntry,
+  updateByomEntryExplanations,
+} from "@/lib/byom-library";
 import { recordExplanationPublish } from "@/lib/stats";
 import { sourcePath } from "@/lib/sources";
 
 export interface ExplanationsCoreResult {
   slug: string;
   url: string;
-  expiresAt: string;
+  expiresAt?: string;
+  updatedAt?: string;
+  durable?: boolean;
   updated?: boolean;
 }
 
@@ -36,8 +42,8 @@ export interface ExplanationsAuth {
 }
 
 /**
- * Shared explanations ingest (M10b): validate and write a gloss overlay or
- * handoff update. Both `POST /api/explanations` and the hosted MCP call
+ * Shared explanations ingest (M10b): validate and write a gloss overlay,
+ * handoff update, or durable-library update. Both `POST /api/explanations` and the hosted MCP call
  * this so there is one trust boundary. Callers handle flags, auth,
  * rate limits, and body-size checks.
  */
@@ -121,9 +127,49 @@ export async function runExplanationsCore(
     }
   }
 
+  if (built.librarySlug) {
+    if (!SLUG_PATTERN.test(built.librarySlug)) {
+      await recordExplanationPublish(false);
+      return { ok: false, error: { status: 404, code: "LIBRARY_NOT_FOUND", message: "That library paper does not exist." } };
+    }
+    const entry = await getByomEntry(built.librarySlug);
+    if (!entry) {
+      await recordExplanationPublish(false);
+      return { ok: false, error: { status: 404, code: "LIBRARY_NOT_FOUND", message: "That library paper does not exist." } };
+    }
+    if (built.arxivId && built.arxivId !== entry.arxivId) {
+      await recordExplanationPublish(false);
+      return { ok: false, error: { status: 422, code: "INVALID_ARXIV_ID", message: "The arxivId does not match this library paper." } };
+    }
+    if (!auth.admin && auth.publisherId !== `user:${entry.ownerId}`) {
+      await recordExplanationPublish(false);
+      return { ok: false, error: { status: 403, code: "FORBIDDEN", message: "This library paper belongs to another account." } };
+    }
+    const updated = await updateByomEntryExplanations(
+      built.librarySlug,
+      built.explanations,
+    );
+    if (!updated) {
+      await recordExplanationPublish(false);
+      return { ok: false, error: { status: 503, code: "STORAGE_UNAVAILABLE", message: "The library paper could not be updated; retry shortly." } };
+    }
+    await recordExplanationPublish(true);
+    return {
+      ok: true,
+      status: 200,
+      result: {
+        slug: updated.slug,
+        url: `${sourcePath({ source: "arxiv", id: updated.arxivId })}?d=${updated.slug}`,
+        updatedAt: updated.updatedAt,
+        durable: true,
+        updated: true,
+      },
+    };
+  }
+
   if (!built.arxivId) {
     await recordExplanationPublish(false);
-    return { ok: false, error: { status: 400, code: "INVALID_SCHEMA", message: "Provide either a handoff slug or an arxivId." } };
+    return { ok: false, error: { status: 400, code: "INVALID_SCHEMA", message: "Provide a handoff slug, library slug, or arxivId." } };
   }
 
   try {

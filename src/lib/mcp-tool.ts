@@ -17,10 +17,12 @@ export function parsePaperUrl(paperUrl: string): {
   arxivId?: string;
   slug?: string;
   eSlug?: string;
+  librarySlug?: string;
 } {
   return parseFromTools(paperUrl) as {
     arxivId?: string;
     slug?: string;
     eSlug?: string;
+    librarySlug?: string;
   };
 }

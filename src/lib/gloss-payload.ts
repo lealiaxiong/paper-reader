@@ -36,6 +36,7 @@ const ClientSchema = z
 const ExplanationsSchema = z
   .object({
     slug: z.string().optional(),
+    librarySlug: z.string().optional(),
     arxivId: z.string().optional(),
     explanations: z.record(z.string(), z.string()),
     client: ClientSchema.optional(),
@@ -44,6 +45,7 @@ const ExplanationsSchema = z
 
 export interface BuiltExplanations {
   slug?: string;
+  librarySlug?: string;
   arxivId?: string;
   explanations: Record<string, string>;
   client?: { name?: string; model?: string; skillVersion?: string };
@@ -78,11 +80,11 @@ export function buildExplanationsPayload(body: unknown): BuiltExplanations {
   }
 
   const input = parsed.data;
-  if (!input.slug && !input.arxivId) {
+  if (!input.slug && !input.librarySlug && !input.arxivId) {
     throw new ExplanationsPayloadError(
       "INVALID_SCHEMA",
       400,
-      "Provide either a handoff slug or an arxivId.",
+      "Provide a handoff slug, library slug, or arxivId.",
     );
   }
 
@@ -136,6 +138,7 @@ export function buildExplanationsPayload(body: unknown): BuiltExplanations {
 
   return {
     ...(input.slug ? { slug: input.slug } : {}),
+    ...(input.librarySlug ? { librarySlug: input.librarySlug } : {}),
     ...(input.arxivId ? { arxivId: input.arxivId } : {}),
     explanations,
     ...(input.client ? { client: input.client } : {}),
