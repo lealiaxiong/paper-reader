@@ -75,6 +75,12 @@ export interface ReaderData {
    * written to the shared cache.
    */
   explanationSource?: ExplanationSource;
+  /** Agent client that wrote agent-provided figure notes, when known. */
+  explanationClient?: {
+    name?: string;
+    model?: string;
+    skillVersion?: string;
+  };
 }
 
 /**

@@ -273,13 +273,13 @@ export function resetHandoffMemoryForTests(): void {
 export async function updateHandoffExplanations(
   slug: string,
   explanations: Record<string, string>,
+  client?: HandoffClient,
 ): Promise<HandoffRecord | undefined> {
   const record = await getHandoff(slug);
   if (!record) return undefined;
 
-  // The paper's client (extraction model) stays authoritative for the top
-  // pill; a later gloss pass must not relabel the paper. Gloss-model credit
-  // for BYOM papers stays in the figure rail's note.
+  // The paper's client (extraction model) stays authoritative for the
+  // "Parsed by" pill; a later notes pass only adds its own attribution.
   const updated: HandoffRecord = {
     ...record,
     payload: {
@@ -288,6 +288,8 @@ export async function updateHandoffExplanations(
         const gloss = explanations[figure.id];
         return gloss ? { ...figure, explanation: gloss } : figure;
       }),
+      explanationSource: "byom",
+      ...(client ? { explanationClient: client } : {}),
     },
   };
 

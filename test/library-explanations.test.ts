@@ -73,6 +73,7 @@ describe("runExplanationsCore library mode", () => {
         librarySlug: source.slug,
         arxivId: source.arxivId,
         explanations: { f1: "New note." },
+        client: { name: "claude-web", model: "Claude" },
       },
       { publisherId: "user:owner-1" },
     );
@@ -87,9 +88,13 @@ describe("runExplanationsCore library mode", () => {
       expect(outcome.result.updatedAt).toBe("2026-12-07T00:00:00.000Z");
       expect(outcome.result.expiresAt).toBeUndefined();
     }
-    expect(mockedUpdate).toHaveBeenCalledWith(source.slug, {
-      f1: "New note.",
-    });
+    expect(mockedUpdate).toHaveBeenCalledWith(
+      source.slug,
+      {
+        f1: "New note.",
+      },
+      { name: "claude-web", model: "Claude" },
+    );
   });
 
   it("rejects another account's library copy", async () => {

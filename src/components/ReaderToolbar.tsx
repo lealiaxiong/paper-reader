@@ -8,6 +8,7 @@ import {
 } from "@/lib/sources";
 import type { ReaderPayload } from "@/lib/types";
 import BrandButton from "./Brand";
+import Pill from "./Pill";
 import ThemeToggle from "./ThemeToggle";
 import UrlBar from "./UrlBar";
 import AccountButton from "./AccountButton";
@@ -23,7 +24,6 @@ type Props = {
   handoffExpiresAt?: string | null;
   handoffCreatedAt?: string | null;
   client?: { name?: string; model?: string; skillVersion?: string } | null;
-  glossClient?: { name?: string; model?: string; skillVersion?: string } | null;
   library?: boolean;
   libraryOwned?: boolean;
   signedIn?: boolean | null;
@@ -48,7 +48,6 @@ export default function ReaderToolbar({
   handoffExpiresAt,
   handoffCreatedAt,
   client,
-  glossClient,
   library,
   libraryOwned,
   signedIn,
@@ -58,35 +57,27 @@ export default function ReaderToolbar({
   onTogglePdf,
 }: Props) {
   const [open, setOpen] = useState(false);
+  const [byomOpen, setByomOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
+  const byomButtonRef = useRef<HTMLButtonElement>(null);
+  const byomPanelRef = useRef<HTMLDivElement>(null);
   const paperRef = { source: data.source, id: data.sourceId };
   const isByom = data.provenance === "byom" || library;
   const modelLabel = client?.model?.trim() || client?.name?.trim() || null;
-  const glossModelLabel =
-    glossClient?.model?.trim() || glossClient?.name?.trim() || null;
-  // Deterministic paper + BYOM gloss overlay (or local mirror): the paper is
-  // still the server's, only the notes came from the user's model.
-  const hasByomGlosses =
-    !isByom &&
-    data.explanationSource === "byom" &&
-    data.figures.some((figure) => figure.explanation);
-  const glossTitle = glossModelLabel
-    ? `“In short” figure notes provided by ${glossModelLabel}`
-    : "“In short” figure notes provided by your own model";
   const expiryLabel = handoffExpiresAt
     ? `${new Date(handoffExpiresAt).toISOString().replace("T", " ").slice(0, 16)} UTC`
     : null;
   const createdLabel = handoffCreatedAt
     ? `${new Date(handoffCreatedAt).toISOString().replace("T", " ").slice(0, 16)} UTC`
     : null;
-  const byomTitle = [
-    `Parsed by AI${modelLabel ? ` (${modelLabel})` : ""} — the owner may delete it; if deleted, this link stops working.`,
+  const byomDetails = [
     createdLabel ? `Published ${createdLabel}` : null,
     expiryLabel ? `Expires ${expiryLabel}` : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+    library
+      ? "Saved library copy. Shared links stop working if the owner deletes it."
+      : "Temporary link. It stops working when it expires.",
+  ].filter((line): line is string => Boolean(line));
 
   const close = useCallback((returnFocus = false) => {
     setOpen(false);
@@ -118,6 +109,34 @@ export default function ReaderToolbar({
     };
   }, [open, close]);
 
+  useEffect(() => {
+    if (!byomOpen) return;
+
+    const onPointerDown = (e: PointerEvent) => {
+      const target = e.target as Node;
+      if (
+        byomPanelRef.current?.contains(target) ||
+        byomButtonRef.current?.contains(target)
+      ) {
+        return;
+      }
+      setByomOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setByomOpen(false);
+        byomButtonRef.current?.focus();
+      }
+    };
+
+    document.addEventListener("pointerdown", onPointerDown);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [byomOpen]);
+
   return (
     <header className="sticky top-0 z-30 border-b border-border bg-background/90 py-3 backdrop-blur">
       <div className="mx-auto flex h-10 max-w-[1400px] items-center gap-2 px-4 sm:gap-4 sm:px-6">
@@ -141,22 +160,30 @@ export default function ReaderToolbar({
               {sourceCitation(paperRef)}
             </a>
             {isByom && (
-              <span
-                className="max-w-40 truncate rounded-full border border-accent/30 bg-accent/10 px-1.5 py-0.5 text-[9px] font-medium uppercase tracking-wide text-accent-strong"
-                title={byomTitle}
-              >
-                {modelLabel ? `Parsed by ${modelLabel}` : "Parsed by AI"}
-              </span>
-            )}
-            {hasByomGlosses && (
-              <span className="flex min-w-0 items-center gap-1.5" title={glossTitle}>
-                <span className="whitespace-nowrap">“In short” figure notes provided by</span>
-                <span
-                  className="max-w-40 truncate rounded-full border border-accent/30 bg-accent/10 px-1.5 py-0.5 text-[9px] font-medium uppercase tracking-wide text-accent-strong"
-                  title={glossTitle}
+              <span className="relative">
+                <Pill
+                  onClick={() => setByomOpen((value) => !value)}
+                  ariaExpanded={byomOpen}
+                  ariaLabel="Agent Assist paper details"
+                  title="Agent Assist paper details"
+                  buttonRef={byomButtonRef}
                 >
-                  {glossModelLabel || "Your model"}
-                </span>
+                  {modelLabel ? `Parsed by ${modelLabel}` : "Parsed by AI"}
+                </Pill>
+                {byomOpen && (
+                  <span
+                    ref={byomPanelRef}
+                    role="dialog"
+                    aria-label="Agent Assist paper details"
+                    className="absolute left-0 top-full z-40 mt-2 w-64 whitespace-normal rounded-lg border border-border bg-surface-raised p-3 text-[11px] leading-relaxed text-muted shadow-xl"
+                  >
+                    {byomDetails.map((line) => (
+                      <span key={line} className="block">
+                        {line}
+                      </span>
+                    ))}
+                  </span>
+                )}
               </span>
             )}
           </p>

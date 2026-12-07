@@ -181,6 +181,7 @@ export async function findByomEntryByArxivId(
 export function applyByomEntryExplanations(
   entry: ByomEntry,
   explanations: Record<string, string>,
+  client?: ByomClient,
 ): ByomEntry {
   const payload: ReaderPayload = {
     ...entry.payload,
@@ -191,6 +192,7 @@ export function applyByomEntryExplanations(
   };
   if (payload.figures.some((figure) => figure.explanation)) {
     payload.explanationSource = "byom";
+    if (client) payload.explanationClient = client;
   }
   return { ...entry, payload };
 }
@@ -204,13 +206,14 @@ export function applyByomEntryExplanations(
 export async function updateByomEntryExplanations(
   slug: string,
   explanations: Record<string, string>,
+  client?: ByomClient,
 ): Promise<ByomEntry | null> {
   const supabase = createServiceClient();
   if (!supabase) return null;
   const existing = await getByomEntry(slug);
   if (!existing) return null;
 
-  const updated = applyByomEntryExplanations(existing, explanations);
+  const updated = applyByomEntryExplanations(existing, explanations, client);
   const hasKnownFigure = updated.payload.figures.some(
     (figure) => explanations[figure.id],
   );

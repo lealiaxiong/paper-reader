@@ -140,11 +140,19 @@ describe("updateHandoffExplanations", () => {
       payload: handoffPayload(),
     });
     const before = created.record.expiresAt;
-    const updated = await updateHandoffExplanations(created.record.slug, {
-      f1: "New gloss.",
-      f99: "Ignored.",
-    });
+    const updated = await updateHandoffExplanations(
+      created.record.slug,
+      {
+        f1: "New gloss.",
+        f99: "Ignored.",
+      },
+      { name: "claude-web", model: "Claude" },
+    );
     expect(updated?.payload.figures[0].explanation).toBe("New gloss.");
+    expect(updated?.payload.explanationClient).toEqual({
+      name: "claude-web",
+      model: "Claude",
+    });
     expect(updated?.expiresAt).toBe(before);
     expect(updated?.payload.paraFigureMap).toEqual({ p1: ["f1"] });
   });
@@ -162,13 +170,21 @@ describe("applyByomEntryExplanations", () => {
       createdAt: "2026-11-30T00:00:00.000Z",
       updatedAt: "2026-11-30T00:00:00.000Z",
     };
-    const updated = applyByomEntryExplanations(entry, {
-      f1: "New note.",
-      f99: "Ignored.",
-    });
+    const updated = applyByomEntryExplanations(
+      entry,
+      {
+        f1: "New note.",
+        f99: "Ignored.",
+      },
+      { name: "claude-web", model: "Claude" },
+    );
     expect(updated.slug).toBe(entry.slug);
     expect(updated.payload.figures[0].explanation).toBe("New note.");
     expect(updated.payload.explanationSource).toBe("byom");
+    expect(updated.payload.explanationClient).toEqual({
+      name: "claude-web",
+      model: "Claude",
+    });
     expect(updated.payload.paraFigureMap).toEqual({ p1: ["f1"] });
     expect(entry.payload.figures[0].explanation).toBeUndefined();
   });
