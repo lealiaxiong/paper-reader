@@ -28,7 +28,7 @@ Rules:
 - html may use only a, b, i, em, strong, cite, sub, sup, code, span, br. No scripts, styles, ids, event handlers, or external image URLs.
 - Inline math uses @@K0@@, @@K1@@, ... in html; raw TeX strings are in mathTex in the same order.
 - Captions are verbatim. Never invent numbers.
-- Every figure has either tableHtml or a 1-based pdfPage, optionally a normalized bbox [x, y, width, height] in [0, 1].
+- Every figure has either tableHtml or a 1-based pdfPage for the page containing the figure graphic itself (title page = p1), which can differ from the page carrying the caption; optionally a normalized bbox [x, y, width, height] in [0, 1].
 - imageUrl/imageUrls/panelRows are not accepted in v1.
 - The server recomputes paraFigureMap; include it only to fill gaps.
 - Payload budget is 2 MB. For long papers, set html to "" for plain paragraphs (the server falls back to text) instead of duplicating text in html.`;

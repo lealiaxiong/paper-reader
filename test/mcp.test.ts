@@ -105,6 +105,10 @@ describe("paper format", () => {
     expect(remote).not.toContain("~/Documents/paper-reader/payloads");
     expect(remote).toContain("Call publish_paper immediately");
     expect(remote).toContain("arxivId");
+    for (const text of [local, remote]) {
+      expect(text).toContain("figure graphic itself");
+      expect(text).toContain("which can differ from the page carrying the caption");
+    }
   });
 });
 

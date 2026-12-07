@@ -37,29 +37,33 @@ so Claude/ChatGPT mostly need *packaging*, not a new server:
 | --- | --- | --- |
 | Claude Desktop / Code | **Local stdio** — same `paper-reader-mcp` binary already works unmodified; serve it via the installer | Claude-flavored skill wording + install docs in the tools package |
 | ChatGPT desktop | **Local stdio** — same binary (desktop runs local MCP servers) | Same as above; no remote host needed |
-| Claude web / ChatGPT web | **Hosted remote connector** (HTTPS) — needed because web clients have no shell/local process | Remote MCP server with Supabase session/OAuth auth; long-lived `PUBLISH_TOKENS` must not be forwarded (M6 accounts own this) |
+| Claude web / ChatGPT web | **Hosted remote connector** (HTTPS) — needed because web clients have no shell/local process | Shipped (M10c): PRM discovery + consent + allowlist; PDF fetch via arXiv or the Paper Reader PDF proxy, full-page figures without `bbox` |
 | ChatGPT web plans | Remote connector, but write tools are plan-gated (Business/Enterprise Edu full; Pro read-only) | Expect desktop as the personal-plan on-ramp; web as admin workspaces |
 
 Sequence: stdio reuse first (nearly free — same binary, new docs), remote
 connector later (auth/session surface, tolls/audit, and the M6 credential
 migration all land together).
 
-### Hosted connector (M10b, shipped; OAuth discovery pending)
+### Hosted connector (M10b shipped; M10c discovery shipped in 0.10.0+)
 
 `POST /api/mcp` — Streamable HTTP in the same app, stateless, same three
 tools. Identity is the caller's **Supabase session/OAuth access token**
-(Bearer) or session cookie; no long-lived publisher token is forwarded.
+(Bearer) or session cookie; `pr_` agent keys are also accepted as a
+fallback; no long-lived publisher token is forwarded.
 Tools run the identical in-app ingest, so rate limits, quotas, sanitization,
 and takedown behave the same as the stdio path.
 
-The endpoint is implemented, but standard web connectors cannot connect yet:
-there is no RFC 9728 protected-resource metadata, no `WWW-Authenticate`
-challenge, no consent page, and `pr_` keys are rejected by
-`authenticateMcpRequest`. Claude web therefore cannot complete discovery.
-The Claude-web-only plan to close this is
-[`docs/claude-web-oauth.md`](./claude-web-oauth.md); it starts with a PDF
-delivery spike because OAuth removes the credential but does not get the PDF
-into Claude's context.
+RFC 9728 protected-resource metadata (`/.well-known/oauth-protected-resource`
++ path form), `WWW-Authenticate` challenges, the `/oauth/consent` consent
+page with a redirect-host allowlist, and **Connected apps** revocation in
+`/account` are implemented (see
+[`docs/claude-web-oauth.md`](./claude-web-oauth.md)). Hosted `paper_format`
+serves a remote variant (immediate `publish_paper`, no file-save), enforces
+a 2MB budget with an `html: ""` fallback, and requires `pdfPage` to name
+the graphic page. The Phase 0 PDF spike passed — Claude fetches the arXiv
+PDF with no upload, falling back to
+`https://paper-reader-omega.vercel.app/api/pdf/arxiv/<id>` when arXiv
+rate-limits its fetcher.
 
 ## Architecture (OpenCode v1)
 

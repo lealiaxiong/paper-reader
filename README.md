@@ -22,7 +22,7 @@ Paste any arXiv link. The paper renders at reading width; as you scroll, the fig
 - **Caching.** On Vercel, shared through Upstash Redis (24h TTL, versioned keys so extraction changes never serve stale payloads). Local dev uses an in-memory cache instead: Vercel-injected `KV_*` credentials are only honored on Vercel, so dev and prod never share a database. Keyed by arXiv ID, so `abs/`, `html/`, and `pdf/` links for the same paper share one entry.
 - **Abuse protections.** Input validation, provider fetch size/type caps (5 MB), per-IP rate limiting (20 requests/minute via Upstash, when Redis is configured), and single-flight deduplication of concurrent requests for the same paper.
 - **Sanitized paper HTML.** All text and table markup extracted from arXiv is allowlist-sanitized before it reaches the browser — no scripts, event handlers, `javascript:` URLs, or arbitrary styles.
-- **Anonymous, single-use.** No accounts or history — paste a link, read, close.
+- **Anonymous reading.** No sign-in required to read public papers; GitHub accounts add history, a durable library, and agent keys for BYOM publishing.
 
 ## How it works
 
@@ -100,10 +100,38 @@ place or creates an ephemeral overlay (`gloss:v1:<slug>`) returned as
 at render time without touching the deterministic cache. See
 [`docs/handoff-api.md`](./docs/handoff-api.md).
 
-### OpenCode skill and MCP
+### Using AI services to parse papers (BYOM)
 
-The tools are published as [`paper-reader-mcp`](https://www.npmjs.com/package/paper-reader-mcp)
-(npm, independent SemVer — currently 0.3.x for the publish API v1 / handoff v1
+When a paper has no arXiv HTML and no ar5iv conversion, Paper Reader does not
+parse the PDF server-side. Instead, **your AI service reads the PDF with your
+own quota** and publishes a validated payload; Paper Reader sanitizes it,
+stores an ephemeral handoff (or a durable library copy with an agent key),
+and renders it in the existing reader. The contract is the same on every
+surface — three MCP tools:
+
+- `paper_format` — always call first; returns the payload schema + example.
+- `publish_paper` — posts the payload and returns `/read/arxiv/<id>?h=<slug>`
+  (plus `?d=<slug>` when publishing with an account-issued agent key).
+- `publish_explanations` — attaches figure glosses (`?e=<slug>`).
+
+**Before you start (all surfaces):**
+
+1. Create an agent key at `/account` (GitHub sign-in → **Create agent key**).
+   Use it as `PAPER_READER_TOKEN`. The hosted deployment is
+   `https://paper-reader-omega.vercel.app` by default.
+2. Use a PDF-only arXiv paper as the test case, e.g.
+   `arXiv:2612.06178` (*Wind2Damage*). Deterministic HTML papers should use
+   the normal reader instead.
+3. Ask the model to fetch the PDF and publish, e.g.:
+   > Use Paper Reader to parse arXiv:2612.06178. Fetch the PDF, call
+   > `paper_format` first, emit the full payload (verbatim captions, never
+   > invent numbers; `pdfPage` = graphic page; equations as plain text if
+   > unsure), then `publish_paper` and share the reader URL.
+
+#### OpenCode (recommended) and Claude Desktop / Claude Code — local stdio
+
+The npm tools package is [`paper-reader-mcp`](https://www.npmjs.com/package/paper-reader-mcp)
+(independent SemVer — currently 0.3.x for the publish API v1 / handoff v1
 contract with `publish_explanations`). Install without cloning this repo:
 
 ```bash
@@ -114,16 +142,81 @@ This copies the bundled skill to `~/.opencode/skills/paper-reader/` and prints
 the MCP block for `opencode.json`. To merge the entry into an existing config
 file (validating it and preserving other keys) instead of copying by hand,
 run `npx -y paper-reader-mcp install --opencode-path ./opencode.json`. Check
-the installation with `npx -y paper-reader-mcp install --check`. The server
-exposes `paper_format`, `publish_paper`, and `publish_explanations`; the skill
-in `.opencode/skills/paper-reader/` (the source the npm package bundles) uses
-native `read` for PDFs and falls back to `scripts/crop-figures.mjs` for page
-rasters. Publishing runs against the hosted deployment by default
-(`PAPER_READER_URL` overrides only for local development) and stays beta-gated
-by an operator-issued publisher token until M6 replaces it with
-account-issued credentials; see `/docs/pdf-only` for the token request flow.
-Local development from source still works: `npm --prefix mcp run build`, then
-add the server as in `mcp/README.md`.
+the installation with `npx -y paper-reader-mcp install --check`.
+
+Then set the agent key and restart:
+
+```bash
+export PAPER_READER_TOKEN='your-agent-key'   # from /account
+```
+
+- **OpenCode:** restart after adding the MCP configuration. It reads PDFs
+  natively and can rasterize pages (`scripts/crop-figures.mjs`), so
+  `pdfPage`/`bbox` figure crops work best here.
+- **Claude Desktop / Claude Code:** same binary, no OpenCode needed:
+  ```bash
+  npx -y paper-reader-mcp install --claude        # Desktop config + skill
+  npx -y paper-reader-mcp install --claude-code   # ./.mcp.json + ./.claude/skills/paper-reader
+  export PAPER_READER_TOKEN='your-agent-key'      # Desktop: set before installing (reads from config)
+  ```
+  Restart Claude afterwards.
+
+The skill in `.opencode/skills/paper-reader/` (the source the npm package
+bundles) uses native `read` for PDFs and falls back to page rasters. Local
+`paper_format` asks where to save the payload JSON (default
+`~/Documents/paper-reader/payloads/paper-reader-<arxivId>.json`) so expired
+handoffs can be re-sent without re-extracting. `PAPER_READER_URL` overrides
+the hosted deployment only for local development; local development from
+source still works with `npm --prefix mcp run build`, then add the server as
+in `mcp/README.md`.
+
+#### Claude web — remote connector (no terminal)
+
+Claude web has no local process, so Paper Reader hosts a remote MCP endpoint
+with Supabase OAuth 2.1 instead of stdio:
+
+1. Claude → Settings → Connectors → **Add custom connector** → paste
+   `https://paper-reader-omega.vercel.app/api/mcp`.
+2. Claude discovers the OAuth server via
+   `/.well-known/oauth-protected-resource`, registers itself (DCR), and
+   sends you to `/oauth/consent`. Sign in with GitHub if asked, then **Allow**.
+   No publisher token pasted, no Anthropic API key.
+3. In a chat, ask for the paper as above. Remote `paper_format` instructs an
+   immediate `publish_paper` call — no file-save question.
+
+Notes for Claude web:
+
+- **PDF fetch.** Claude retrieves the PDF itself from
+  `https://arxiv.org/pdf/<id>`. If arXiv rate-limits its fetcher, point it
+  at the same PDF via Paper Reader's proxy:
+  `https://paper-reader-omega.vercel.app/api/pdf/arxiv/<id>`. No manual
+  PDF upload is needed.
+- **Payload budget.** Hosted publish accepts up to **2MB**. For long papers,
+  set `html: ""` for plain paragraphs (the server falls back to `text`)
+  instead of duplicating text in both fields.
+- **Figures.** Web has no shell to rasterize pages, so models usually omit
+  `bbox` and figures render as full pages. `pdfPage` must name the page
+  containing the **graphic itself** (title page = p1) — it can differ from
+  the caption page when LaTeXML floats split them. Tables arrive as
+  `tableHtml`.
+- **Revoke.** Manage or revoke the connection anytime under **Connected
+  apps** in `/account`.
+
+#### ChatGPT Desktop — local stdio
+
+Same stdio binary (desktop hosts run local MCP servers from the shared
+Codex config), no remote host needed:
+
+```bash
+npx -y paper-reader-mcp install --chatgpt        # ~/.codex/config.toml (TOML merge)
+export PAPER_READER_TOKEN='your-agent-key'
+```
+
+Restart ChatGPT Desktop. The desktop host has no skills directory to install
+into, so also paste the bundled `skills/paper-reader/SKILL.md` into your
+chat's instructions. ChatGPT **web** full read+write is
+Business/Enterprise/Edu only (Pro is read/fetch-only); treat desktop as the
+personal-plan path and web as workspace-admin only.
 
 ## Deployment
 
@@ -196,5 +289,5 @@ The response includes `loadsByDay`, `totalLoads`, `cache.hitRate`, `errors`, and
 ## Known limitations
 
 - **Rate limiting is per-IP, without accounts.** `/api/fetch` is an unauthenticated proxy to arXiv (and to OpenRouter only when explanations are explicitly enabled). Requests are capped at 20/minute per IP through Upstash when Redis is configured; there is no per-user quota or authentication.
-- **Papers without arXiv HTML or an ar5iv conversion** return an error with an explanation. This happens with very new submissions and papers without usable TeX source; PDF fallback is not implemented.
+- **Papers without arXiv HTML or an ar5iv conversion** return an error in the deterministic reader. This happens with very new submissions and papers without usable TeX source. Use an AI service to parse them via BYOM (see “Using AI services to parse papers” above).
 - **Tables render inline as HTML**, not as images — that's by design (there's often no image file in the source), but very wide tables scroll inside their card.
