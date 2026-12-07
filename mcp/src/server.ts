@@ -5,6 +5,7 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { z } from "zod";
 import {
   configFromEnv,
+  findLibraryPaper,
   formatPaperFormat,
   publishExplanations,
   publishPaper,
@@ -44,6 +45,40 @@ async function main(): Promise<void> {
         content: [{ type: "text", text }],
         isError: false,
       };
+    },
+  );
+
+  server.registerTool(
+    "find_library_paper",
+    {
+      title: "Find a saved library paper",
+      description:
+        "Check whether the signed-in Paper Reader account already has a durable Agent Assist library copy for an arXiv paper. Call this before parsing a PDF or adding \"In short\" notes so you can reuse the existing ?d= link instead of republishing. Returns found, the ?d= URL, title, updated time, and whether it already has notes.",
+      inputSchema: {
+        arxivId: z.string().regex(/^\d{4}\.\d{4,5}$/),
+      },
+    },
+    async (args) => {
+      try {
+        const result = await findLibraryPaper(
+          configFromEnv(),
+          args.arxivId,
+        );
+        const text = result.found
+          ? `Found: ${result.url} (title: ${result.title}; updated ${result.updatedAt}; “In short” notes: ${result.hasNotes ? "yes" : "no"}${result.explainedFigureIds?.length ? ` (${result.explainedFigureIds.join(", ")})` : ""})`
+          : `Not in library: ${args.arxivId}`;
+        return {
+          content: [{ type: "text", text }],
+          isError: false,
+        };
+      } catch (error) {
+        const message =
+          error instanceof Error ? error.message : "Publish failed";
+        return {
+          content: [{ type: "text", text: `Error: ${message}` }],
+          isError: true,
+        };
+      }
     },
   );
 
@@ -97,7 +132,7 @@ async function main(): Promise<void> {
     {
       title: 'Add "In short" figure notes',
       description:
-        "Adds plain-English \"In short\" notes to a Paper Reader paper URL, or updates an Agent Assist handoff's notes in place. Pass the paper's /read/arxiv/<id> URL (with ?h= for an Agent Assist handoff) and notes keyed by figure id. Keep each note 1-2 sentences, plain text, at most 500 characters; never invent numbers.",
+        "Adds plain-English \"In short\" notes to a Paper Reader paper URL, updates an Agent Assist handoff's notes in place for ?h= URLs, or updates an owned durable library copy in place for ?d= URLs. Pass the paper's /read/arxiv/<id> URL and notes keyed by figure id. Keep each note 1-2 sentences, plain text, at most 500 characters; never invent numbers.",
       inputSchema: {
         paperUrl: z.string(),
         explanations: z.record(z.string(), z.string()),
@@ -118,7 +153,9 @@ async function main(): Promise<void> {
           explanations: args.explanations,
           ...(args.client ? { client: args.client } : {}),
         });
-        const text = `${result.url} (expires ${result.expiresAt})`;
+        const text = result.durable
+          ? `${result.url} (saved to library; updated ${result.updatedAt ?? "just now"})`
+          : `${result.url} (expires ${result.expiresAt})`;
         return {
           content: [{ type: "text", text }],
           isError: false,

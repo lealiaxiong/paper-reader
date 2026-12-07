@@ -5,6 +5,7 @@ import {
 } from "@/lib/gloss-payload";
 import { createGloss, getGloss, resetGlossMemoryForTests } from "@/lib/gloss";
 import { createHandoff, resetHandoffMemoryForTests, updateHandoffExplanations } from "@/lib/handoff";
+import { applyByomEntryExplanations, type ByomEntry } from "@/lib/byom-library";
 import { mergeGlosses } from "@/lib/gloss-merge";
 import { publisherIdFor } from "@/lib/publish-auth";
 import type { ReaderPayload } from "@/lib/types";
@@ -44,6 +45,17 @@ function handoffPayload(): ReaderPayload {
 }
 
 describe("buildExplanationsPayload", () => {
+  it("carries a durable library slug through", () => {
+    const built = buildExplanationsPayload({
+      librarySlug: "AAAAAAAAAAAAAAAAAAAAAAAA",
+      arxivId: "2401.01234",
+      explanations: { f1: "Short gloss." },
+    });
+    expect(built.librarySlug).toBe("AAAAAAAAAAAAAAAAAAAAAAAA");
+    expect(built.arxivId).toBe("2401.01234");
+    expect(built.explanations).toEqual({ f1: "Short gloss." });
+  });
+
   it("carries the publishing client through", () => {
     const built = buildExplanationsPayload({
       arxivId: "2401.01234",
@@ -135,6 +147,30 @@ describe("updateHandoffExplanations", () => {
     expect(updated?.payload.figures[0].explanation).toBe("New gloss.");
     expect(updated?.expiresAt).toBe(before);
     expect(updated?.payload.paraFigureMap).toEqual({ p1: ["f1"] });
+  });
+});
+
+describe("applyByomEntryExplanations", () => {
+  it("updates only known figures and marks the notes as agent-provided", () => {
+    const entry: ByomEntry = {
+      id: "entry-1",
+      slug: "AAAAAAAAAAAAAAAAAAAAAAAA",
+      ownerId: "owner-1",
+      arxivId: "2401.01234",
+      payload: handoffPayload(),
+      contentHash: "hash",
+      createdAt: "2026-11-30T00:00:00.000Z",
+      updatedAt: "2026-11-30T00:00:00.000Z",
+    };
+    const updated = applyByomEntryExplanations(entry, {
+      f1: "New note.",
+      f99: "Ignored.",
+    });
+    expect(updated.slug).toBe(entry.slug);
+    expect(updated.payload.figures[0].explanation).toBe("New note.");
+    expect(updated.payload.explanationSource).toBe("byom");
+    expect(updated.payload.paraFigureMap).toEqual({ p1: ["f1"] });
+    expect(entry.payload.figures[0].explanation).toBeUndefined();
   });
 });
 

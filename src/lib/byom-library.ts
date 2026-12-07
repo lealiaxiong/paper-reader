@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import { createServiceClient } from "./supabase";
+import { sourcePath } from "./sources";
 import type { ReaderPayload } from "./types";
 
 /**
@@ -25,6 +26,32 @@ export interface ByomClient {
   name?: string;
   model?: string;
   skillVersion?: string;
+}
+
+export interface LibraryPaperSummary {
+  slug: string;
+  url: string;
+  arxivId: string;
+  title: string;
+  updatedAt: string;
+  hasNotes: boolean;
+  explainedFigureIds: string[];
+}
+
+/** Owner-facing summary used by library lookup APIs and MCP tools. */
+export function libraryPaperSummary(entry: ByomEntry): LibraryPaperSummary {
+  const explainedFigureIds = entry.payload.figures
+    .filter((figure) => figure.explanation)
+    .map((figure) => figure.id);
+  return {
+    slug: entry.slug,
+    url: `${sourcePath({ source: "arxiv", id: entry.arxivId })}?d=${entry.slug}`,
+    arxivId: entry.arxivId,
+    title: entry.payload.title,
+    updatedAt: entry.updatedAt,
+    hasNotes: explainedFigureIds.length > 0,
+    explainedFigureIds,
+  };
 }
 
 /** Unlisted, unguessable address for a durable entry. */
@@ -128,6 +155,78 @@ export async function getByomEntry(
     .maybeSingle();
   if (error || !data) return null;
   return toEntry(data as Row);
+}
+
+/**
+ * Owner-scoped lookup used to reuse an existing durable `?d=` link instead of
+ * republishing the same paper. Returns null for another account's paper.
+ */
+export async function findByomEntryByArxivId(
+  ownerId: string,
+  arxivId: string,
+): Promise<ByomEntry | null> {
+  const supabase = createServiceClient();
+  if (!supabase) return null;
+  const { data, error } = await supabase
+    .from("byom_entries")
+    .select("*")
+    .eq("owner_id", ownerId)
+    .eq("arxiv_id", arxivId)
+    .maybeSingle();
+  if (error || !data) return null;
+  return toEntry(data as Row);
+}
+
+/** Pure payload merge used by updateByomEntryExplanations and tests. */
+export function applyByomEntryExplanations(
+  entry: ByomEntry,
+  explanations: Record<string, string>,
+): ByomEntry {
+  const payload: ReaderPayload = {
+    ...entry.payload,
+    figures: entry.payload.figures.map((figure) => {
+      const explanation = explanations[figure.id];
+      return explanation ? { ...figure, explanation } : figure;
+    }),
+  };
+  if (payload.figures.some((figure) => figure.explanation)) {
+    payload.explanationSource = "byom";
+  }
+  return { ...entry, payload };
+}
+
+/**
+ * Update figure notes in a durable library entry without changing its slug.
+ * Only figures already in the payload are touched — unknown ids are ignored,
+ * matching the handoff update behavior. Returns the updated entry, or null
+ * when the entry does not exist or storage is unavailable.
+ */
+export async function updateByomEntryExplanations(
+  slug: string,
+  explanations: Record<string, string>,
+): Promise<ByomEntry | null> {
+  const supabase = createServiceClient();
+  if (!supabase) return null;
+  const existing = await getByomEntry(slug);
+  if (!existing) return null;
+
+  const updated = applyByomEntryExplanations(existing, explanations);
+  const hasKnownFigure = updated.payload.figures.some(
+    (figure) => explanations[figure.id],
+  );
+  if (!hasKnownFigure) return existing;
+
+  const { data, error } = await supabase
+    .from("byom_entries")
+    .update({
+      payload: updated.payload,
+      content_hash: libraryContentHash(updated.payload),
+      updated_at: new Date().toISOString(),
+    })
+    .eq("slug", slug)
+    .select("*")
+    .single();
+  return error || !data ? null : toEntry(data as Row);
 }
 
 export async function listByomEntries(ownerId: string): Promise<ByomEntry[]> {

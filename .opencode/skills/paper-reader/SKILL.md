@@ -7,12 +7,13 @@ description: Use when the user wants to read a PDF-only paper in Paper Reader, w
 
 ## Start
 
-1. If the user supplies an arXiv ID, check whether the paper has an HTML or ar5iv reader at `/read/arxiv/<id>`; prefer the deterministic version.
-2. If no deterministic reader exists, or the user wants an invented example, use this skill.
-3. Call `paper_format` first and use its schema and worked example.
-4. Read the PDF natively with the `read` tool. If that fails, follow [rasterization] below.
-5. Emit the payload. Before publishing, ask the user where to save it as a JSON file. Suggest `~/Documents/paper-reader/payloads/paper-reader-<arxivId>.json` by default; use the directory or filename they choose. Do not save payloads inside the paper-reader repository unless the user explicitly asks. Then call `publish_paper`.
-6. Return the published URL and the saved payload path. If the server says `HTML_AVAILABLE`, use its deterministic URL instead; retry on `RATE_LIMITED` or `METADATA_UNAVAILABLE`.
+1. If the user supplies an arXiv ID, call `find_library_paper` first. If it returns `found: true`, use that durable `?d=` link; do not re-parse unless the user asks to refresh.
+2. If no saved copy exists, check whether the paper has an HTML or ar5iv reader at `/read/arxiv/<id>`; prefer the deterministic version.
+3. If no deterministic reader exists, or the user wants an invented example, use this skill.
+4. Call `paper_format` first and use its schema and worked example.
+5. Read the PDF natively with the `read` tool. If that fails, follow [rasterization] below.
+6. Emit the payload. Before publishing, ask the user where to save it as a JSON file. Suggest `~/Documents/paper-reader/payloads/paper-reader-<arxivId>.json` by default; use the directory or filename they choose. Do not save payloads inside the paper-reader repository unless the user explicitly asks. Then call `publish_paper`.
+7. Return the published URL and the saved payload path. If the server says `HTML_AVAILABLE`, use its deterministic URL instead; retry on `RATE_LIMITED` or `METADATA_UNAVAILABLE`.
 
 ## Re-publishing after expiry
 
@@ -66,10 +67,12 @@ The script tries `pdftoppm`, then `mutool`, then `pdfimages`. It writes one PNG 
 ## Writing “In short” figure notes
 
 Use this when the user asks for figure or table notes (or asks to replace the
-server's notes with their model's). Prefer the deterministic reader: load
-`/read/arxiv/<id>`, use each figure or table's caption plus the paragraphs
-that cite it (from the reader's figure rail — tables share the same `f1`,
-`f2`, … ids as figures, with `kind: "table"`), and write notes keyed by
+server's notes with their model's). If the user gave only an arXiv ID, call
+`find_library_paper` first and use the returned `?d=` URL when a saved copy
+exists. Prefer the deterministic reader when there is no saved Agent Assist
+copy: load `/read/arxiv/<id>`, use each figure or table's caption plus the
+paragraphs that cite it (from the reader's figure rail — tables share the same
+`f1`, `f2`, … ids as figures, with `kind: "table"`), and write notes keyed by
 figure/table id.
 
 - One or two plain-English sentences per figure or table; plain text only, at
@@ -78,12 +81,15 @@ figure/table id.
   `client` object identifying you (`name`, `model`, `skillVersion`), e.g.
   `publish_explanations("<paperUrl>", { "f1": "…" }, { "name": "<agent>", "model": "<your model>" })`.
   For an Agent Assist paper, pass its `/read/arxiv/<id>?h=<slug>` URL so the
-  notes update the handoff in place. The reader credits these notes as
-  "In short notes provided by <your model>".
+  notes update the handoff in place; for a durable saved paper, pass its
+  `/read/arxiv/<id>?d=<slug>` URL so the owner's library copy updates in
+  place. The reader credits these notes as "In short notes provided by
+  <your model>".
 - Return the URL the tool gives you: `/read/arxiv/<id>?e=<slug>` for an
-  overlay (or the same `?h=` URL for a handoff update). Tell the user it
-  expires like other capability links. Notes replace the server's notes for
-  those figures at render time; the paragraphs and figure map are unchanged.
+  overlay (or the same `?h=`/`?d=` URL for an in-place update). Only the
+  overlay expires like other capability links; durable `?d=` updates do not.
+  Notes replace the server's notes for those figures at render time; the
+  paragraphs and figure map are unchanged.
 
 ## Invented example
 

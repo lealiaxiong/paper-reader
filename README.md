@@ -25,11 +25,12 @@ Agent Assist is model work done by **your own AI agent**, using your own quota i
 1. **PDF-only papers.** When a paper has no arXiv HTML and no ar5iv conversion, your agent reads the PDF and publishes a validated payload. Paper Reader sanitizes it, hands it off briefly (or stores a durable library copy with an agent key), and renders it in the existing reader.
 2. **“In short” figure notes.** Your agent writes plain-English notes for a paper's figures and tables — including papers Paper Reader already parsed deterministically. The notes appear in the existing **In short** panels; the paper, its paragraphs, and its figure map stay deterministic.
 
-The contract is three MCP tools:
+The contract is four MCP tools:
 
 - `paper_format` — always call first; returns the payload schema + example.
+- `find_library_paper` — checks whether the signed-in account already has a durable `?d=` copy for an arXiv ID.
 - `publish_paper` — posts the payload and returns `/read/arxiv/<id>?h=<slug>` (plus `?d=<slug>` with an account-issued agent key).
-- `publish_explanations` — adds “In short” figure notes (`?e=<slug>`).
+- `publish_explanations` — adds “In short” figure notes, either as an `?e=` overlay or in place on an Agent Assist `?h=`/`?d=` link.
 
 Install the tools package, create an agent key at `/account`, and export it as `PAPER_READER_TOKEN`:
 
@@ -77,7 +78,7 @@ All environment variables are optional. Without any of them the app runs fully d
 
 ### Agent Assist API (beta)
 
-Agents publish validated payloads to `POST /api/publish` (bearer `PUBLISH_TOKENS`). The server sanitizes them, refuses when deterministic HTML/ar5iv exists, verifies title/authors against arXiv, and returns `/read/arxiv/<id>?h=<slug>`; account-issued agent keys also get a durable `?d=` library link. Handoffs live for `HANDOFF_TTL_SECONDS` and never write `paper:*`. `POST /api/explanations` adds or updates “In short” notes and returns an `?e=` overlay. See [`docs/handoff-api.md`](./docs/handoff-api.md).
+Agents publish validated payloads to `POST /api/publish` (bearer `PUBLISH_TOKENS`). The server sanitizes them, refuses when deterministic HTML/ar5iv exists, verifies title/authors against arXiv, and returns `/read/arxiv/<id>?h=<slug>`; account-issued agent keys also get a durable `?d=` library link. Handoffs live for `HANDOFF_TTL_SECONDS` and never write `paper:*`. `POST /api/explanations` adds or updates “In short” notes—in place for `?h=`/`?d=` links, or as an `?e=` overlay. See [`docs/handoff-api.md`](./docs/handoff-api.md).
 
 ## Deployment
 

@@ -26,8 +26,9 @@ Naming: this document uses **Agent Assist** and **“In short” notes** for the
 | `POST` | `/api/publish` | Validate a payload, create a handoff, return its URL. |
 | `GET` | `/api/handoff/<slug>` | Return the sanitized `ReaderPayload` + metadata. |
 | `GET` | `/api/library/<slug>` | Return a durable library snapshot (`?d=`), no TTL. |
+| `GET` | `/api/library?arxivId=<id>` | Owner-scoped lookup for a saved `?d=` copy by arXiv ID (used by `find_library_paper`). |
 | `POST` | `/api/library/<slug>/fork` | Fork a snapshot into the caller's own library. |
-| `POST` | `/api/explanations` | Attach “In short” notes to a handoff, or create an overlay. |
+| `POST` | `/api/explanations` | Attach “In short” notes to a handoff or durable library copy, or create an overlay. |
 | `GET` | `/api/gloss/<slug>` | Return an overlay's “In short” notes. |
 | `DELETE` | `/api/handoff/<slug>` | Takedown (publisher or admin token only). |
 | `GET` | `/read/arxiv/<id>?h=<slug>` | Render page from the handoff. |
@@ -214,12 +215,14 @@ Two modes:
 ```ts
 interface ExplanationsRequest {
   slug?: string;                      // attach to an existing handoff
+  librarySlug?: string;               // attach to an existing durable library copy
   arxivId?: string;                   // required when creating an overlay
   explanations: Record<string, string>; // figureId -> text
 }
 ```
 
 - **Handoff mode (`slug`):** verify the slug exists and the caller's `publisherId` matches; update `figures[].explanation` in place; TTL unchanged.
+- **Library mode (`librarySlug`):** verify the entry exists and belongs to the caller (`user:<ownerId>` or admin); update `figures[].explanation` in place; the `?d=` slug is unchanged and there is no expiry.
 - **Overlay mode (`arxivId`):** create `gloss:v1:<glossSlug>` with a short TTL and return `{ url: "/read/arxiv/<id>?e=<glossSlug>", expiresAt }`. The page merges it at render time; `paper:*` is untouched. This is the default for deterministic HTML papers.
 - The app may also mirror “In short” notes into `localStorage` keyed by arXiv ID on first view, so they survive overlay expiry. The overlay remains the reliable, cross-device path.
 - Notes are plain text: strip control characters and HTML, cap at 500 chars each, and ignore ids that do not exist in the payload.
@@ -242,7 +245,7 @@ interface ExplanationsRequest {
 | 400 | `INVALID_JSON` / `INVALID_SCHEMA` | Malformed body or unknown keys. |
 | 401 | `UNAUTHORIZED` | Missing/incorrect bearer token. |
 | 403 | `FORBIDDEN` | Wrong publisher for a mutation. |
-| 404 | `HANDOFF_NOT_FOUND` | Unknown slug, or wrong paper for the slug. |
+| 404 | `HANDOFF_NOT_FOUND` / `LIBRARY_NOT_FOUND` | Unknown slug, or wrong paper for the slug. |
 | 409 | `HTML_AVAILABLE` | Deterministic HTML/ar5iv exists; use it. |
 | 410 | `HANDOFF_EXPIRED` | TTL elapsed; re-run the agent. |
 | 413 | `PAYLOAD_TOO_LARGE` | Over the payload cap. |
@@ -268,11 +271,12 @@ Errors return `{ error: { code, message, details? } }`.
 | Tool | Endpoint |
 | --- | --- |
 | `paper_format()` | Local static schema (no server call). |
+| `find_library_paper(arxivId)` | `GET /api/library?arxivId=<id>` (owner-scoped). |
 | `publish_paper(payload)` | `POST /api/publish` |
 | `publish_explanations(paperUrl, glosses)` | `POST /api/explanations` |
 | `fetch_arxiv_pdf(id)` | `GET /api/pdf/arxiv/<id>` |
 
-`paperUrl` carries `h` or `e`; the MCP server parses it into `slug`/`arxivId` for the explanations call.
+`paperUrl` carries `h`, `d`, or `e`; the MCP server parses it into `slug`/`librarySlug`/`arxivId` for the explanations call. `h` takes precedence over `d` when both are present.
 
 ## Resolved decisions
 

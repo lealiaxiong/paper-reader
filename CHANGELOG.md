@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 While the project is in `0.x`, breaking user-facing changes may ship in a minor
 release.
 
+## [Unreleased]
+
+### Added
+
+- `publish_explanations` now accepts a durable `?d=` library URL and updates
+  the owned library copy in place, so Claude web can add “In short” notes to a
+  saved paper without republishing it.
+- Added a `find_library_paper` MCP tool that checks the signed-in account’s
+  durable library by arXiv ID before parsing a PDF or adding notes, returning
+  the existing `?d=` link when one is already saved.
+
 ## [0.10.4] - 2026-12-06
 
 ### Changed

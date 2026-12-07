@@ -108,6 +108,11 @@ export default function AgentAssistOverviewPage() {
           for now; uploading your own PDF isn’t supported.
         </p>
         <p>
+          Before parsing, your agent checks your library by arXiv ID. If the
+          paper is already saved, it reuses that durable link instead of
+          publishing again.
+        </p>
+        <p>
           That publish returns a temporary link,{" "}
           <Code>/read/arxiv/&lt;your-id&gt;?h=&lt;code&gt;</Code>, which works
           for anyone who has it and expires in about six hours. When you’re
@@ -139,7 +144,9 @@ export default function AgentAssistOverviewPage() {
           link <Code>/read/arxiv/&lt;your-id&gt;?e=&lt;code&gt;</Code> that
           lasts about six hours. If the paper was published through Agent
           Assist, the agent can instead include the notes when it publishes, or
-          add them to the existing <Code>?h=</Code> link.
+          add them to the existing <Code>?h=</Code> link. If the paper is
+          saved in your library, give the agent the <Code>?d=</Code> link and
+          it can update that saved copy in place.
         </p>
         <p>
           Notes are plain text, at most 500 characters each, and must not invent

@@ -6,6 +6,10 @@ import { authenticateMcpRequest } from "@/lib/mcp-bridge";
 import { wwwAuthenticateChallenge } from "@/lib/resource-metadata";
 import { runPublishCore } from "@/lib/publish-core";
 import { runExplanationsCore } from "@/lib/explanations-core";
+import {
+  findByomEntryByArxivId,
+  libraryPaperSummary,
+} from "@/lib/byom-library";
 import { formatPaperFormat, parsePaperUrl } from "@/lib/mcp-tool";
 
 export const maxDuration = 30;
@@ -86,6 +90,48 @@ export async function POST(req: NextRequest) {
   );
 
   server.registerTool(
+    "find_library_paper",
+    {
+      title: "Find a saved library paper",
+      description: "Check whether the signed-in Paper Reader account already has a durable Agent Assist library copy for an arXiv paper. Call this before parsing a PDF or adding \"In short\" notes so you can reuse the existing ?d= link instead of republishing. Returns found, the ?d= URL, title, updated time, and whether it already has notes.",
+      inputSchema: {
+        arxivId: z.string().regex(/^\d{4}\.\d{4,5}$/),
+      },
+    },
+    async (args) => {
+      try {
+        if (!auth.publisherId.startsWith("user:")) {
+          return {
+            content: [
+              {
+                type: "text" as const,
+                text: "Error: Library lookup needs an account identity.",
+              },
+            ],
+            isError: true,
+          };
+        }
+        const entry = await findByomEntryByArxivId(
+          auth.publisherId.slice("user:".length),
+          args.arxivId,
+        );
+        if (!entry) {
+          return {
+            content: [{ type: "text" as const, text: `Not in library: ${args.arxivId}` }],
+            isError: false,
+          };
+        }
+        const summary = libraryPaperSummary(entry);
+        const text = `Found: ${summary.url} (title: ${summary.title}; updated ${summary.updatedAt}; “In short” notes: ${summary.hasNotes ? "yes" : "no"}${summary.explainedFigureIds.length ? ` (${summary.explainedFigureIds.join(", ")})` : ""})`;
+        return { content: [{ type: "text" as const, text }], isError: false };
+      } catch (err) {
+        const message = err instanceof Error ? err.message : "Lookup failed";
+        return { content: [{ type: "text" as const, text: `Error: ${message}` }], isError: true };
+      }
+    },
+  );
+
+  server.registerTool(
     "publish_paper",
     {
       title: "Publish a paper with Agent Assist",
@@ -133,7 +179,7 @@ export async function POST(req: NextRequest) {
     "publish_explanations",
     {
       title: 'Add "In short" figure notes',
-      description: "Adds plain-English \"In short\" notes to a Paper Reader paper URL, or updates an Agent Assist handoff's notes in place. Pass the paper URL and notes keyed by figure id. Keep each note 1-2 sentences, plain text, at most 500 characters; never invent numbers.",
+      description: "Adds plain-English \"In short\" notes to a Paper Reader paper URL, updates an Agent Assist handoff's notes in place for ?h= URLs, or updates an owned durable library copy in place for ?d= URLs. Pass the paper URL and notes keyed by figure id. Keep each note 1-2 sentences, plain text, at most 500 characters; never invent numbers.",
       inputSchema: {
         paperUrl: z.string(),
         explanations: z.record(z.string(), z.string()),
@@ -153,6 +199,7 @@ export async function POST(req: NextRequest) {
         const outcome = await runExplanationsCore(
           {
             ...(parsed.slug ? { slug: parsed.slug } : {}),
+            ...(parsed.librarySlug ? { librarySlug: parsed.librarySlug } : {}),
             arxivId: parsed.arxivId,
             explanations: args.explanations,
             ...(args.client ? { client: args.client } : {}),
@@ -170,7 +217,9 @@ export async function POST(req: NextRequest) {
             isError: true,
           };
         }
-        const text = `${outcome.result.url} (expires ${outcome.result.expiresAt})`;
+        const text = outcome.result.durable
+          ? `${outcome.result.url} (saved to library; updated ${outcome.result.updatedAt ?? "just now"})`
+          : `${outcome.result.url} (expires ${outcome.result.expiresAt})`;
         return { content: [{ type: "text" as const, text }], isError: false };
       } catch (err) {
         const message = err instanceof Error ? err.message : "Publish failed";
