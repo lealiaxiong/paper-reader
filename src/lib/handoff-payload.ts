@@ -12,12 +12,14 @@ import type {
   Figure,
   Paragraph,
   ReaderPayload,
+  Section,
 } from "./types";
 
 export const MAX_PAYLOAD_BYTES = 2 * 1024 * 1024;
 export const MAX_PARAGRAPHS = 500;
 export const MAX_FIGURES = 100;
 export const MAX_BIBLIOGRAPHY = 200;
+export const MAX_SECTIONS = 100;
 export const MAX_PDF_PAGE = 200;
 
 const CONTROL_CHARS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g;
@@ -90,6 +92,15 @@ const BibliographySchema = z
   })
   .strict();
 
+const SectionSchema = z
+  .object({
+    id: z.string().regex(/^s[1-9]\d*$/),
+    title: z.string().min(1).max(200),
+    level: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+    paragraphId: z.string().regex(/^p[1-9]\d*$/),
+  })
+  .strict();
+
 const PublishSchema = z
   .object({
     arxivId: z.string().regex(/^\d{4}\.\d{4,5}$/),
@@ -101,6 +112,7 @@ const PublishSchema = z
       .record(z.string(), z.array(z.string().max(40)).max(20))
       .optional(),
     bibliography: z.array(BibliographySchema).max(MAX_BIBLIOGRAPHY).optional(),
+    sections: z.array(SectionSchema).max(MAX_SECTIONS).optional(),
     client: ClientSchema.optional(),
   })
   .strict();
@@ -155,6 +167,38 @@ function sanitizeBibliography(
     });
   }
   return entries;
+}
+
+function sanitizeSections(
+  input: PublishInput["sections"],
+  paraIds: Set<string>,
+): Section[] {
+  if (!input) return [];
+  const sections: Section[] = [];
+  for (const item of input) {
+    const title = plainText(item.title);
+    if (!title) {
+      throw new PublishPayloadError(
+        "INVALID_SCHEMA",
+        400,
+        `Section ${item.id} needs a title.`,
+      );
+    }
+    if (!paraIds.has(item.paragraphId)) {
+      throw new PublishPayloadError(
+        "INVALID_SCHEMA",
+        400,
+        `Section ${item.id} points at an unknown paragraph.`,
+      );
+    }
+    sections.push({
+      id: item.id,
+      title,
+      level: item.level,
+      paragraphId: item.paragraphId,
+    });
+  }
+  return sections;
 }
 
 function applyBibliographyMarkers(
@@ -319,10 +363,17 @@ export function buildHandoffPayload(body: unknown): BuiltHandoff {
   if (input.bibliography) {
     assertUnique(input.bibliography.map((entry) => entry.id), "bibliography entry");
   }
+  if (input.sections) {
+    assertUnique(input.sections.map((section) => section.id), "section");
+  }
   const bibliography = sanitizeBibliography(input.bibliography);
 
   const paragraphs = input.paragraphs.map((paragraph) =>
     sanitizeParagraph(paragraph, bibliography),
+  );
+  const sections = sanitizeSections(
+    input.sections,
+    new Set(paragraphs.map((paragraph) => paragraph.id)),
   );
   const figures = input.figures.map(sanitizeFigure);
 
@@ -350,6 +401,7 @@ export function buildHandoffPayload(body: unknown): BuiltHandoff {
     paragraphs,
     figures,
     paraFigureMap: { ...clientMap, ...regexMap },
+    ...(sections.length ? { sections } : {}),
     ...(bibliography.length ? { bibliography } : {}),
     provenance: "byom" as const,
     format: "pdf" as const,

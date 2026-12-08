@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 While the project is in `0.x`, breaking user-facing changes may ship in a minor
 release.
 
+## [0.13.0] - 2026-12-08
+
+### Added
+
+- Section anchors for the reader table of contents: deterministic papers
+  derive sections from LaTeXML headings, Agent Assist payloads may carry
+  optional `sections`, and the reader shows a floating Contents rail with
+  scroll-spy (plus a Contents menu on smaller screens). Section headings are
+  now rendered in the reading column.
+
 ## [0.12.2] - 2026-12-07
 
 ### Fixed
@@ -333,6 +343,7 @@ updated, tests pass, and the production deployment is verified. Each release
 gets an annotated git tag (`vX.Y.Z`) and a GitHub Release with concise release
 notes; the changelog remains the complete record.
 
+[0.13.0]: https://github.com/lealiaxiong/paper-reader/releases/tag/v0.13.0
 [0.12.2]: https://github.com/lealiaxiong/paper-reader/releases/tag/v0.12.2
 [0.12.1]: https://github.com/lealiaxiong/paper-reader/releases/tag/v0.12.1
 [0.12.0]: https://github.com/lealiaxiong/paper-reader/releases/tag/v0.12.0

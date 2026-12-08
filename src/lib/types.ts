@@ -65,6 +65,17 @@ export interface BibliographyEntry {
   url?: string;
 }
 
+export interface Section {
+  /** Stable internal id, e.g. "s1" */
+  id: string;
+  /** Heading text, e.g. "Introduction" */
+  title: string;
+  /** Heading depth: 1 = section, 2 = subsection, 3 = subsubsection */
+  level: number;
+  /** First paragraph in the section; the TOC scrolls to `para-<paragraphId>`. */
+  paragraphId: string;
+}
+
 export interface ReaderData {
   source: SourceId;
   sourceId: string;
@@ -74,6 +85,8 @@ export interface ReaderData {
   figures: Figure[];
   /** paraId -> [figureId, ...] */
   paraFigureMap: Record<string, string[]>;
+  /** Section anchors for the table of contents; absent on legacy payloads. */
+  sections?: Section[];
   /** Agent Assist bibliography entries; absent when the paper has none supplied. */
   bibliography?: BibliographyEntry[];
   /** Extraction provenance; absent on legacy cached entries (deterministic). */

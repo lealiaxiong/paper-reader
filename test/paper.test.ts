@@ -462,6 +462,23 @@ describe("extractPaper (Attention fixture)", () => {
     ).toHaveLength(13);
   });
 
+  it("anchors sections to their first paragraph", () => {
+    const paper = attentionPaper();
+    const titles = (paper.sections ?? []).map((section) => section.title);
+    expect(titles).toContain("1 Introduction");
+    expect(titles).toContain("3 Model Architecture");
+    expect(titles).toContain("3.1 Encoder and Decoder Stacks");
+    expect(titles).toContain("7 Conclusion");
+    const paraIds = new Set(paper.paragraphs.map((p) => p.id));
+    for (const section of paper.sections ?? []) {
+      expect(paraIds.has(section.paragraphId)).toBe(true);
+      expect(section.level).toBeGreaterThanOrEqual(1);
+      expect(section.level).toBeLessThanOrEqual(3);
+    }
+    // References has no body paragraphs, so it is not a TOC target.
+    expect(titles).not.toContain("References");
+  });
+
   it("keeps every panel of a multi-panel figure", () => {
     const paper = attentionPaper();
     // Figure 2 is one <figure> with two <img> panels (left + right halves);

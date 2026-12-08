@@ -20,6 +20,7 @@ The payload is an object with:
     }
   ],
   "paraFigureMap": {"p1": ["f1"]},
+  "sections": [{"id": "s1", "title": "Introduction", "level": 1, "paragraphId": "p1"}],
   "bibliography": [{"id": "r1", "label": "[1]", "text": "Full reference text. arXiv:2401.01234"}],
   "client": {"name": "opencode", "model": "model-name", "skillVersion": "0.1.0"}
 }
@@ -29,6 +30,7 @@ Rules:
 - html may use only a, b, i, em, strong, cite, sub, sup, code, span, br. No scripts, styles, ids, event handlers, or external image URLs.
 - Inline math uses @@K0@@, @@K1@@, ... in html; raw TeX strings are in mathTex in the same order.
 - Citations use @@R{r1}@@, @@R{r2}@@, ... in html and the matching visible label in text; bibliography entries use id r1, r2, ..., label, plain-text text, and optional url.
+- Sections use id s1, s2, ..., title, level (1-3), and paragraphId pointing at the section's first paragraph, for the reader table of contents.
 - Captions are verbatim. Never invent numbers.
 - Every figure has either tableHtml or a 1-based pdfPage for the page containing the figure graphic itself (title page = p1), which can differ from the page carrying the caption; optionally a normalized bbox [x, y, width, height] in [0, 1].
 - imageUrl/imageUrls/panelRows are not accepted in v1.
@@ -69,6 +71,9 @@ export const EXAMPLE: Record<string, unknown> = {
     },
   ],
   paraFigureMap: { p1: ["f1"] },
+  sections: [
+    { id: "s1", title: "Introduction", level: 1, paragraphId: "p1" },
+  ],
   bibliography: [
     {
       id: "r1",
@@ -149,6 +154,21 @@ export const SCHEMA: Record<string, unknown> = {
         type: "array",
         maxItems: 20,
         items: { type: "string", maxLength: 40 },
+      },
+    },
+    sections: {
+      type: "array",
+      maxItems: 100,
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["id", "title", "level", "paragraphId"],
+        properties: {
+          id: { type: "string", pattern: "^s[1-9][0-9]*$" },
+          title: { type: "string", minLength: 1, maxLength: 200 },
+          level: { type: "integer", minimum: 1, maximum: 3 },
+          paragraphId: { type: "string", pattern: "^p[1-9][0-9]*$" },
+        },
       },
     },
     bibliography: {

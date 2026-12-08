@@ -30,6 +30,7 @@ their confirmation before saving.
 - Paragraph HTML may use only `a`, `b`, `i`, `em`, `strong`, `cite`, `sub`, `sup`, `code`, `span`, and `br`.
 - Inline math is `@@K0@@`, `@@K1@@`, … in the same order as `mathTex`.
 - Citations use `@@R{r1}@@`, `@@R{r2}@@`, … in `html` with the visible label in `text`; include `bibliography` entries (`id: r1`, `r2`, …, `label`, full plain-text `text`, optional `url`) for every cited work. Copy citation labels and reference text from the PDF; never invent numbers.
+- Sections use `s1`, `s2`, … with `title`, `level` (1–3), and `paragraphId` pointing at the section's first paragraph, for the reader table of contents.
 - Figures are `f1`, `f2`, …; copy captions verbatim and never invent numbers.
 - A figure uses `tableHtml` or a one-based `pdfPage`, with `bbox` as normalized `[x, y, width, height]`. Do not use `imageUrl`.
 - Include `paraFigureMap` only for mappings the server's regex would miss.
