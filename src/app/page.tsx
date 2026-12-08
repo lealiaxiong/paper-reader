@@ -55,7 +55,7 @@ export default function Home() {
       <HomeHeader
         url={url}
         onUrlChange={changeUrl}
-        onSubmit={() => openPaper()}
+        onSubmit={(value) => openPaper(value)}
         loading={isPending}
         error={error}
         onHome={goHome}

@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 type Props = {
   url: string;
   onUrlChange: (v: string) => void;
-  onSubmit: () => void;
+  onSubmit: (value?: string) => void;
   loading: boolean;
   error: string | null;
   autoFocus?: boolean;
@@ -16,7 +16,17 @@ type Recent = {
   paper_id: string;
   title: string;
   opened_at: string;
+  librarySlug: string | null;
+  handoff_slug: string | null;
+  deleted: boolean;
 };
+
+function recentHref(entry: Recent): string {
+  const base = `/read/arxiv/${entry.paper_id}`;
+  if (entry.librarySlug) return `${base}?d=${entry.librarySlug}`;
+  if (entry.handoff_slug) return `${base}?h=${entry.handoff_slug}`;
+  return base;
+}
 
 /** arXiv URL form, used on the landing header and in the reading toolbar. */
 export default function UrlBar({
@@ -59,9 +69,11 @@ export default function UrlBar({
   }, []);
 
   const pick = (entry: Recent) => {
-    onUrlChange(`https://arxiv.org/abs/${entry.paper_id}`);
+    if (entry.deleted) return;
+    const target = recentHref(entry);
+    onUrlChange(target);
     setOpen(false);
-    onSubmit();
+    onSubmit(target);
   };
 
   return (
@@ -103,20 +115,38 @@ export default function UrlBar({
             Recent
           </p>
           <ul className="max-h-64 overflow-y-auto">
-            {recents.map((entry) => (
-              <li key={entry.id}>
-                <button
-                  type="button"
-                  onClick={() => pick(entry)}
-                  className="flex w-full min-w-0 flex-col gap-0.5 px-3 py-2 text-left hover:bg-accent-soft"
+            {recents.map((entry) =>
+              entry.deleted ? (
+                <li
+                  key={entry.id}
+                  className="flex min-w-0 flex-col gap-0.5 px-3 py-2"
+                  title="This paper was deleted from your library. Its history entry is kept for your records."
                 >
-                  <span className="truncate text-sm text-foreground">{entry.title || entry.paper_id}</span>
+                  <span className="flex min-w-0 items-center gap-2 text-sm text-subtle">
+                    <span className="truncate">{entry.title || entry.paper_id}</span>
+                    <span className="shrink-0 rounded-full border border-border px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide">
+                      Deleted
+                    </span>
+                  </span>
                   <span className="text-[11px] text-subtle">
                     arXiv:{entry.paper_id} · {new Date(entry.opened_at).toLocaleDateString()}
                   </span>
-                </button>
-              </li>
-            ))}
+                </li>
+              ) : (
+                <li key={entry.id}>
+                  <button
+                    type="button"
+                    onClick={() => pick(entry)}
+                    className="flex w-full min-w-0 flex-col gap-0.5 px-3 py-2 text-left hover:bg-accent-soft"
+                  >
+                    <span className="truncate text-sm text-foreground">{entry.title || entry.paper_id}</span>
+                    <span className="text-[11px] text-subtle">
+                      arXiv:{entry.paper_id} · {new Date(entry.opened_at).toLocaleDateString()}
+                    </span>
+                  </button>
+                </li>
+              ),
+            )}
           </ul>
         </div>
       )}

@@ -275,22 +275,36 @@ export default function ReaderView({ source, sourceId, handoffSlug, glossSlug, l
     setError(null);
   }, []);
 
-  const openPaper = useCallback((): boolean => {
-    const target = url.trim();
-    if (!target) {
-      setError("Paste an arXiv link to open a paper.");
-      return false;
-    }
-    const ref = parseSourceInput(target);
-    if (!ref) {
-      setError("That doesn't look like a supported paper link.");
-      return false;
-    }
-    setError(null);
-    setUrl("");
-    router.push(sourcePath(ref));
-    return true;
-  }, [url, router]);
+  const openPaper = useCallback(
+    (input?: string): boolean => {
+      const target = (input ?? url).trim();
+      if (!target) {
+        setError("Paste an arXiv link to open a paper.");
+        return false;
+      }
+      // A history pick passes the full Paper Reader read path (including
+      // ?d=/?h=); navigate to it directly instead of re-parsing it as an
+      // arXiv URL, which would drop the library/handoff query.
+      const readerPath = target.match(/^(\/read\/arxiv\/\d{4}\.\d{4,5}(?:\?[^\s]*)?)$/)?.[1]
+        ?? target.match(/^https?:\/\/[^/]+\/read\/arxiv\/\d{4}\.\d{4,5}(?:\?[^\s]*)?$/)?.[0]?.replace(/^https?:\/\/[^/]+/, "");
+      if (readerPath) {
+        setError(null);
+        setUrl("");
+        router.push(readerPath);
+        return true;
+      }
+      const ref = parseSourceInput(target);
+      if (!ref) {
+        setError("That doesn't look like a supported paper link.");
+        return false;
+      }
+      setError(null);
+      setUrl("");
+      router.push(sourcePath(ref));
+      return true;
+    },
+    [url, router],
+  );
 
   const goHome = useCallback(() => {
     router.push("/");
@@ -312,8 +326,8 @@ export default function ReaderView({ source, sourceId, handoffSlug, glossSlug, l
         <HomeHeader
           url={url}
           onUrlChange={changeUrl}
-          onSubmit={() => {
-            openPaper();
+          onSubmit={(value) => {
+            openPaper(value);
           }}
           loading={loading}
           error={handoffSlug ? null : error}
