@@ -367,8 +367,11 @@ users expecting a web upload instead of a CLI flow.
 
 ### M3x — Agent Assist citation parity (follow-up)
 
-**Status:** **Not yet specced.** No implementation has been started; this
-item records the requested follow-up only.
+**Status: Implemented.** Agent Assist payloads may carry a `bibliography`
+list; paragraph HTML uses `@@R{r1}@@` markers; the server validates entries,
+resolves arXiv/DOI/Scholar links like the deterministic path, rewrites markers
+to citation links, and the reader renders a References section when a
+bibliography is present. Missing citations degrade to plain text.
 
 **Goal:** Citation parity between Agent Assist and deterministic HTML papers: Agent Assist
 reader pages include the bibliography/citation experience currently produced

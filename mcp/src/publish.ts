@@ -20,6 +20,7 @@ The payload is an object with:
     }
   ],
   "paraFigureMap": {"p1": ["f1"]},
+  "bibliography": [{"id": "r1", "label": "[1]", "text": "Full reference text. arXiv:2401.01234"}],
   "client": {"name": "opencode", "model": "model-name", "skillVersion": "0.1.0"}
 }
 
@@ -27,6 +28,7 @@ Rules:
 - Paragraph ids are p1, p2, ... in reading order; figure ids are f1, f2, ...
 - html may use only a, b, i, em, strong, cite, sub, sup, code, span, br. No scripts, styles, ids, event handlers, or external image URLs.
 - Inline math uses @@K0@@, @@K1@@, ... in html; raw TeX strings are in mathTex in the same order.
+- Citations use @@R{r1}@@, @@R{r2}@@, ... in html and the matching visible label in text; bibliography entries use id r1, r2, ..., label, plain-text text, and optional url.
 - Captions are verbatim. Never invent numbers.
 - Every figure has either tableHtml or a 1-based pdfPage for the page containing the figure graphic itself (title page = p1), which can differ from the page carrying the caption; optionally a normalized bbox [x, y, width, height] in [0, 1].
 - imageUrl/imageUrls/panelRows are not accepted in v1.
@@ -50,8 +52,8 @@ export const EXAMPLE: Record<string, unknown> = {
   paragraphs: [
     {
       id: "p1",
-      text: "The loss falls from 0.90 to 0.42 as shown in Figure 1.",
-      html: "The loss falls from 0.90 to @@K0@@ as shown in <b>Figure 1</b>.",
+      text: "The loss falls from 0.90 to 0.42 as shown in Figure 1 [1].",
+      html: "The loss falls from 0.90 to @@K0@@ as shown in <b>Figure 1</b> @@R{r1}@@.",
       mathTex: ["0.42"],
     },
   ],
@@ -67,6 +69,13 @@ export const EXAMPLE: Record<string, unknown> = {
     },
   ],
   paraFigureMap: { p1: ["f1"] },
+  bibliography: [
+    {
+      id: "r1",
+      label: "[1]",
+      text: "Jane Example and Alex Sample. Invented example with math and a vector figure. arXiv:2401.01234",
+    },
+  ],
   client: { name: "opencode", model: "model-name", skillVersion: "0.1.0" },
 };
 
@@ -140,6 +149,21 @@ export const SCHEMA: Record<string, unknown> = {
         type: "array",
         maxItems: 20,
         items: { type: "string", maxLength: 40 },
+      },
+    },
+    bibliography: {
+      type: "array",
+      maxItems: 200,
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["id", "label", "text"],
+        properties: {
+          id: { type: "string", pattern: "^r[1-9][0-9]*$" },
+          label: { type: "string", minLength: 1, maxLength: 200 },
+          text: { type: "string", minLength: 1, maxLength: 2000 },
+          url: { type: "string", maxLength: 2000 },
+        },
       },
     },
     client: {

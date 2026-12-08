@@ -187,6 +187,30 @@ export default function ReaderBody({ data, activeParaId, onActiveParaChange }: P
           </p>
         );
       })}
+
+      {data.bibliography && data.bibliography.length > 0 && (
+        <section aria-label="References" className="mt-10 border-t border-border pt-6">
+          <h2 className="mb-4 font-sans text-sm font-semibold uppercase tracking-wide text-muted">
+            References
+          </h2>
+          <ol className="space-y-3">
+            {data.bibliography.map((entry) => (
+              <li
+                key={entry.id}
+                className="text-[14px] leading-relaxed text-muted [&_a]:text-accent [&_a]:underline [&_a]:decoration-accent/40 [&_a]:underline-offset-2 [&_a:hover]:text-accent-strong"
+              >
+                {entry.url ? (
+                  <a href={entry.url} target="_blank" rel="noopener noreferrer">
+                    {entry.text}
+                  </a>
+                ) : (
+                  entry.text
+                )}
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
     </article>
   );
 }

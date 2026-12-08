@@ -43,6 +43,7 @@ interface ReaderPayload {
 
 - `paragraphs[].html` uses only the tags allowed by `PARAGRAPH_SANITIZE` (`src/lib/paper.ts`): `a, b, i, em, strong, cite, sub, sup, code, span, br`. No styles, no ids, no scripts.
 - Inline math is emitted as `@@K{n}@@` placeholders; the raw TeX goes in `mathTex[n]`, in order. The existing client renders KaTeX, so this path is unchanged.
+- Citations use `@@R{r1}@@` placeholders in paragraph HTML with the visible label in `text`; `bibliography` entries (`r1`, `r2`, …, `label`, plain-text `text`, optional `url`) are validated and resolved server-side to external links. The reader renders a References section when a bibliography is present.
 - `paragraphs[].id` is `p1`, `p2`, …; `figures[].id` is `f1`, `f2`, ….
 - Each paragraph also carries a plain `text` field (input-only; used for the regex map and page alignment). It is not part of `ReaderPayload` and is dropped after validation.
 - Captions are copied **verbatim** from the paper. The model may add `explanation`, but must not invent numbers.

@@ -120,6 +120,10 @@ describe("schema compatibility (tools package vs server validator)", () => {
     expect(built.payload.provenance).toBe("byom");
     expect(built.payload.format).toBe("pdf");
     expect(built.payload.paraFigureMap).toEqual({ p1: ["f1"] });
+    expect(built.payload.bibliography?.[0].id).toBe("r1");
+    expect(built.payload.paragraphs[0].html).toContain(
+      '<a href="https://arxiv.org/abs/2401.01234"',
+    );
   });
 
   it("requires the same top-level fields on both sides", () => {

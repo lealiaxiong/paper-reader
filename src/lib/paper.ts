@@ -411,7 +411,7 @@ function normalizeCitation(text: string): string {
  * e.g. "Bender et al., (2021) Bender, E. M., ... On the dangers of stochastic
  * parrots..." → "Bender et al. On the dangers of stochastic parrots 2021"
  */
-function scholarQueryFromEntry(entry: string): string {
+export function scholarQueryFromEntry(entry: string): string {
   // Split off the "Author et al., (Year)" header in one go. `[^(]*?` is lazy
   // so it stops at the first "(YYYY" — handles multi-author forms like
   // "Rudinger et al., (2018) Rudinger, R., ..." correctly.
@@ -444,6 +444,34 @@ function scholarQueryFromEntry(entry: string): string {
   }
   const shortTitle = titleSegment.split(/\s+/).slice(0, 8).join(" ");
   return `${firstSurname} ${shortTitle} ${year}`.replace(/\s+/g, " ").trim();
+}
+
+/**
+ * Resolve a bibliography entry to an external URL using the same preference
+ * as the deterministic reader: explicit URL, then arXiv ID/DOI in the text,
+ * then a Google Scholar search. Returns null when nothing safe can be formed.
+ */
+export function resolveBibliographyUrl(
+  text: string,
+  providedUrl?: string,
+): string | null {
+  if (providedUrl) {
+    try {
+      const url = new URL(providedUrl);
+      if (url.protocol === "http:" || url.protocol === "https:") return url.href;
+    } catch {
+      // Fall through to text-based resolution.
+    }
+  }
+  const arxivMatch = text.match(/arXiv:(\d{4}\.\d{4,5})/i);
+  if (arxivMatch) return `https://arxiv.org/abs/${arxivMatch[1]}`;
+  const doiMatch = text.match(/DOI:\s*([^\s,;]+)/i) || text.match(/10\.\d{4,}\/[^\s,;]+/i);
+  if (doiMatch) {
+    const doi = (doiMatch[1] || doiMatch[0]).replace(/^DOI:\s*/i, "");
+    if (doi) return `https://doi.org/${doi}`;
+  }
+  const query = scholarQueryFromEntry(text);
+  return query ? `https://scholar.google.com/scholar?q=${encodeURIComponent(query)}` : null;
 }
 
 function normalizeTitle(rawTitle: string, arxivId: string): string {
