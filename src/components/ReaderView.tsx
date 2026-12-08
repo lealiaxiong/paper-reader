@@ -20,6 +20,7 @@ import FigureSlot from "./FigureSlot";
 import PdfPane from "./PdfPane";
 import HomeHeader from "./HomeHeader";
 import ReaderBody from "./ReaderBody";
+import ReaderToc from "./ReaderToc";
 import ReaderToolbar from "./ReaderToolbar";
 import SiteFooter from "./SiteFooter";
 
@@ -318,6 +319,23 @@ export default function ReaderView({ source, sourceId, handoffSlug, glossSlug, l
     [activeParaId, data],
   );
 
+  const activeSectionId = useMemo(() => {
+    if (!data || !activeParaId) return null;
+    const paragraphs = data.paragraphs;
+    const activeIndex = paragraphs.findIndex((p) => p.id === activeParaId);
+    if (activeIndex < 0) return null;
+    let current: string | null = null;
+    for (const section of data.sections ?? []) {
+      const sectionIndex = paragraphs.findIndex(
+        (p) => p.id === section.paragraphId,
+      );
+      if (sectionIndex >= 0 && sectionIndex <= activeIndex) {
+        current = section.id;
+      }
+    }
+    return current;
+  }, [activeParaId, data]);
+
   if (!data) {
     const showExpired =
       Boolean(handoffSlug) && !loading && errorCode === "HANDOFF_EXPIRED";
@@ -443,6 +461,12 @@ export default function ReaderView({ source, sourceId, handoffSlug, glossSlug, l
         onDeleteLibrary={librarySlug && libraryOwned ? deleteLibrary : undefined}
         pdfOpen={pdfOpen}
         onTogglePdf={pdfPaneEnabled ? () => setPdfOpen((v) => !v) : undefined}
+      />
+
+      <ReaderToc
+        sections={data.sections ?? []}
+        activeSectionId={activeSectionId}
+        hasReferences={Boolean(data.bibliography?.length)}
       />
 
       <main

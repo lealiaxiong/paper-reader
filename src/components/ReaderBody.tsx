@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { Fragment, useEffect, useRef } from "react";
 import katex from "katex";
 import "katex/dist/katex.min.css";
 import {
@@ -104,6 +104,9 @@ export default function ReaderBody({ data, activeParaId, onActiveParaChange }: P
   }, [data]);
 
   const linkedParaIds = new Set(Object.keys(data.paraFigureMap));
+  const sectionByPara = new Map(
+    (data.sections ?? []).map((section) => [section.paragraphId, section]),
+  );
 
   // Split a paragraph's HTML into text and math segments for rendering.
   const renderParagraphHtml = (html: string) => {
@@ -169,27 +172,53 @@ export default function ReaderBody({ data, activeParaId, onActiveParaChange }: P
       {data.paragraphs.map((p) => {
         const isActive = p.id === activeParaId;
         const isLinked = linkedParaIds.has(p.id);
+        const section = sectionByPara.get(p.id);
+        const heading =
+          section?.level === 1 ? (
+            <h2
+              id={`section-${section.id}`}
+              className="mb-4 mt-10 scroll-mt-24 font-reading text-2xl font-semibold tracking-tight text-foreground first:mt-0"
+            >
+              {section.title}
+            </h2>
+          ) : section?.level === 2 ? (
+            <h3
+              id={`section-${section.id}`}
+              className="mb-3 mt-8 scroll-mt-24 font-reading text-xl font-semibold tracking-tight text-foreground"
+            >
+              {section.title}
+            </h3>
+          ) : section ? (
+            <h4
+              id={`section-${section.id}`}
+              className="mb-2 mt-6 scroll-mt-24 font-reading text-lg font-semibold tracking-tight text-foreground"
+            >
+              {section.title}
+            </h4>
+          ) : null;
         return (
-          <p
-            key={p.id}
-            id={`para-${p.id}`}
-            data-para-id={p.id}
-            data-active={isActive ? "true" : "false"}
-            className={`mb-5 scroll-mt-24 rounded-md border-l-[3px] py-1 pl-3 pr-3 text-[18px] leading-[1.7] text-foreground transition-colors [&_a]:text-accent [&_a]:underline [&_a]:decoration-accent/40 [&_a]:underline-offset-2 [&_a]:break-words [&_a:hover]:text-accent-strong [&_.footnote-ref]:align-super [&_.footnote-ref]:text-[0.72em] [&_.footnote-ref]:text-subtle [&_.katex-display]:overflow-x-auto [&_.katex-display]:overflow-y-hidden [&_.katex-display]:py-2 ${
-              isActive && isLinked
-                ? "border-accent bg-accent-soft"
-                : isLinked
-                  ? "border-accent-border/60"
-                  : "border-transparent"
-            }`}
-          >
-            {renderParagraphHtml(p.html)}
-          </p>
+          <Fragment key={p.id}>
+            {heading}
+            <p
+              id={`para-${p.id}`}
+              data-para-id={p.id}
+              data-active={isActive ? "true" : "false"}
+              className={`mb-5 scroll-mt-24 rounded-md border-l-[3px] py-1 pl-3 pr-3 text-[18px] leading-[1.7] text-foreground transition-colors [&_a]:text-accent [&_a]:underline [&_a]:decoration-accent/40 [&_a]:underline-offset-2 [&_a]:break-words [&_a:hover]:text-accent-strong [&_.footnote-ref]:align-super [&_.footnote-ref]:text-[0.72em] [&_.footnote-ref]:text-subtle [&_.katex-display]:overflow-x-auto [&_.katex-display]:overflow-y-hidden [&_.katex-display]:py-2 ${
+                isActive && isLinked
+                  ? "border-accent bg-accent-soft"
+                  : isLinked
+                    ? "border-accent-border/60"
+                    : "border-transparent"
+              }`}
+            >
+              {renderParagraphHtml(p.html)}
+            </p>
+          </Fragment>
         );
       })}
 
       {data.bibliography && data.bibliography.length > 0 && (
-        <section aria-label="References" className="mt-10 border-t border-border pt-6">
+        <section id="references" aria-label="References" className="mt-10 scroll-mt-24 border-t border-border pt-6">
           <h2 className="mb-4 font-sans text-sm font-semibold uppercase tracking-wide text-muted">
             References
           </h2>

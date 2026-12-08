@@ -58,12 +58,24 @@ export default function ReaderToolbar({
 }: Props) {
   const [open, setOpen] = useState(false);
   const [byomOpen, setByomOpen] = useState(false);
+  const [tocOpen, setTocOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
+  const tocButtonRef = useRef<HTMLButtonElement>(null);
+  const tocPanelRef = useRef<HTMLDivElement>(null);
   const byomButtonRef = useRef<HTMLButtonElement>(null);
   const byomPanelRef = useRef<HTMLDivElement>(null);
   const paperRef = { source: data.source, id: data.sourceId };
   const isByom = data.provenance === "byom" || library;
+  const tocSections = data.sections ?? [];
+  const showToc = tocSections.length >= 2;
+  const hasReferences = Boolean(data.bibliography?.length);
+  const scrollToAnchor = (anchor: string) => {
+    document
+      .getElementById(anchor)
+      ?.scrollIntoView({ behavior: "smooth", block: "start" });
+    setTocOpen(false);
+  };
   const modelLabel = client?.model?.trim() || client?.name?.trim() || null;
   const expiryLabel = handoffExpiresAt
     ? `${new Date(handoffExpiresAt).toISOString().replace("T", " ").slice(0, 16)} UTC`
@@ -136,6 +148,32 @@ export default function ReaderToolbar({
       window.removeEventListener("keydown", onKey);
     };
   }, [byomOpen]);
+
+  useEffect(() => {
+    if (!tocOpen) return;
+    const onPointerDown = (e: PointerEvent) => {
+      const target = e.target as Node;
+      if (
+        tocPanelRef.current?.contains(target) ||
+        tocButtonRef.current?.contains(target)
+      ) {
+        return;
+      }
+      setTocOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setTocOpen(false);
+        tocButtonRef.current?.focus();
+      }
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [tocOpen]);
 
   return (
     <header className="sticky top-0 z-30 border-b border-border bg-background/90 py-3 backdrop-blur">
@@ -280,6 +318,32 @@ export default function ReaderToolbar({
 
         {/* App chrome: navigation, account, appearance */}
         <div className="flex items-center gap-2 border-l border-border pl-3">
+          {showToc && (
+            <button
+              ref={tocButtonRef}
+              type="button"
+              onClick={() => setTocOpen((value) => !value)}
+              aria-expanded={tocOpen}
+              aria-controls="toc-panel"
+              aria-label="Open table of contents"
+              title="Contents"
+              className="flex h-10 w-10 shrink-0 items-center justify-center gap-2 rounded-lg border border-border bg-surface-raised text-xs font-medium text-muted transition-colors hover:border-border-strong hover:text-foreground sm:w-auto sm:px-3 xl:hidden"
+            >
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                aria-hidden="true"
+              >
+                <path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01" />
+              </svg>
+              <span className="sr-only sm:not-sr-only">Contents</span>
+            </button>
+          )}
           <button
             ref={triggerRef}
             type="button"
@@ -329,6 +393,48 @@ export default function ReaderToolbar({
               error={error}
               autoFocus
             />
+          </div>
+        </div>
+      )}
+
+      {tocOpen && showToc && (
+        <div
+          id="toc-panel"
+          ref={tocPanelRef}
+          role="region"
+          aria-label="Table of contents"
+          className="absolute inset-x-0 top-full border-b border-border bg-surface-raised p-3 shadow-xl sm:p-4 xl:hidden"
+        >
+          <div className="mx-auto max-h-80 max-w-[720px] overflow-y-auto">
+            <p className="mb-2 text-[11px] font-medium uppercase tracking-wide text-subtle">
+              Contents
+            </p>
+            <ul className="space-y-1">
+              {tocSections.map((section) => (
+                <li key={section.id}>
+                  <button
+                    type="button"
+                    onClick={() => scrollToAnchor(`section-${section.id}`)}
+                    className={`block w-full rounded-md px-2 py-1.5 text-left text-sm text-foreground hover:bg-accent-soft ${
+                      section.level === 2 ? "pl-5" : section.level === 3 ? "pl-8" : "pl-2"
+                    }`}
+                  >
+                    {section.title}
+                  </button>
+                </li>
+              ))}
+              {hasReferences && (
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => scrollToAnchor("references")}
+                    className="block w-full rounded-md px-2 py-1.5 text-left text-sm text-foreground hover:bg-accent-soft"
+                  >
+                    References
+                  </button>
+                </li>
+              )}
+            </ul>
           </div>
         </div>
       )}

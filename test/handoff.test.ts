@@ -129,6 +129,29 @@ describe("buildHandoffPayload", () => {
     expect(html).not.toContain("@@R");
   });
 
+  it("keeps valid sections and rejects unknown paragraph anchors", () => {
+    const built = buildHandoffPayload(
+      validInput({
+        sections: [
+          { id: "s1", title: "Introduction", level: 1, paragraphId: "p1" },
+        ],
+      }),
+    );
+    expect(built.payload.sections).toEqual([
+      { id: "s1", title: "Introduction", level: 1, paragraphId: "p1" },
+    ]);
+
+    expect(() =>
+      buildHandoffPayload(
+        validInput({
+          sections: [
+            { id: "s1", title: "Nope", level: 1, paragraphId: "p99" },
+          ],
+        }),
+      ),
+    ).toThrowError(PublishPayloadError);
+  });
+
   it("falls back to Scholar when a bibliography entry has no arXiv ID or DOI", () => {
     const built = buildHandoffPayload(
       validInput({

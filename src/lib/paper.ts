@@ -1,7 +1,13 @@
 import * as cheerio from "cheerio";
 import type { CheerioAPI } from "cheerio";
 import sanitizeHtml from "sanitize-html";
-import type { Figure, Paragraph, ReaderData, ReaderPayload } from "@/lib/types";
+import type {
+  Figure,
+  Paragraph,
+  ReaderData,
+  ReaderPayload,
+  Section,
+} from "@/lib/types";
 
 const MAX_HTML_BYTES = 5 * 1024 * 1024;
 
@@ -546,15 +552,48 @@ export function extractPaper(
     bibExternal.set(id, { url, entry });
   });
 
-  // --- Paragraphs: body <p>, excluding chrome (dialogs, nav, bibliography, sidebars, header/footer) ---
-  const chrome = "dialog p, figure p, table p, .ltx_sidebar p, header p, footer p, nav p, .ltx_bibliography p, [id*='modal'] p";
+  // --- Paragraphs + sections: body <p>, excluding chrome (dialogs, nav,
+  // bibliography, sidebars, header/footer). Walk headings and paragraphs in
+  // document order so each LaTeXML heading anchors to the first paragraph
+  // that follows it (the TOC target). Headings with no following body
+  // paragraph (e.g. References, whose entries are <li> not <p>) are dropped.
+  const ancestorChrome =
+    "dialog, figure, table, .ltx_sidebar, header, footer, nav, .ltx_bibliography, [id*='modal']";
   const paragraphs: Paragraph[] = [];
-  $(`p:not(${chrome.replace(/, /g, ", ")})`).each((_i: number, el: unknown) => {
-    const text = $(el as never).text().trim().replace(/\s+/g, " ");
+  const sections: Section[] = [];
+  let pendingSection: { title: string; level: number } | null = null;
+  $(
+    "h2.ltx_title_section, h3.ltx_title_subsection, h4.ltx_title_subsubsection, p",
+  ).each((_i: number, el: unknown) => {
+    const $el = $(el as never);
+    if ($el.is("h2, h3, h4")) {
+      const title = $el.text().trim().replace(/\s+/g, " ");
+      if (title) {
+        const level = $el.hasClass("ltx_title_section")
+          ? 1
+          : $el.hasClass("ltx_title_subsection")
+            ? 2
+            : 3;
+        pendingSection = { title, level };
+      }
+      return;
+    }
+    if ($el.closest(ancestorChrome).length) return;
+    const text = $el.text().trim().replace(/\s+/g, " ");
     if (text.length < 10) return; // skip nav remnants / labels
     const { html, mathTex } = extractParagraphHtml($, el, bibExternal);
     // text is the plain version; html has @@K@@ placeholders + links
-    paragraphs.push({ id: `p${paragraphs.length + 1}`, text, html, mathTex });
+    const id = `p${paragraphs.length + 1}`;
+    paragraphs.push({ id, text, html, mathTex });
+    if (pendingSection) {
+      sections.push({
+        id: `s${sections.length + 1}`,
+        title: pendingSection.title,
+        level: pendingSection.level,
+        paragraphId: id,
+      });
+      pendingSection = null;
+    }
   });
 
   // --- Figures: caption + image (img src or object data for SVG) or table HTML ---
@@ -702,6 +741,7 @@ export function extractPaper(
     paragraphs,
     figures,
     paraFigureMap: {},
+    ...(sections.length ? { sections } : {}),
   };
 }
 

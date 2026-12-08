@@ -449,7 +449,9 @@ and deterministic version drift.
 **Status: Implemented (pending manual verification).** The toggleable
 overlay PDF pane (`src/components/PdfPane.tsx`), deterministic text-derived
 page map, reader→PDF follow sync (on by default, detachable), mobile
-switch, "Open original PDF" actions, and short-link expiry cues are shipped.
+switch, "Open original PDF" actions, short-link expiry cues, and a floating
+table-of-contents rail (section anchors derived from LaTeXML headings, or
+supplied by Agent Assist) are shipped.
 The page map is derived from per-page PDF text with a pure deterministic
 matcher (`src/lib/pdf-page-map.ts`), reusing the shared PDF.js document
 cache (`src/lib/pdf-document.ts`); the model never supplies page numbers.

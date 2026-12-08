@@ -105,7 +105,8 @@ PUBLISH_TOKENS='your-publisher-token' npm run dev
 (`POST /api/explanations`, “In short” note overlays `?e=`) against the same contract.
 The 0.4.x line adds `find_library_paper` and in-place “In short” updates for
 durable `?d=` library links. The 0.5.x line adds optional `bibliography`
-entries and `@@R{...}@@` citation markers to `publish_paper`.
+entries and `@@R{...}@@` citation markers to `publish_paper`. The 0.6.x line
+adds optional `sections` for the reader table of contents.
 Payload evolution stays additive: a newer tools
 release keeps working against an older hosted deployment, and the app rejects
 unknown fields rather than silently accepting schema drift.
