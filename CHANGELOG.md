@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 While the project is in `0.x`, breaking user-facing changes may ship in a minor
 release.
 
+## [0.12.1] - 2026-12-07
+
+### Fixed
+
+- History recents in the URL bar now open on the first click, preserve the
+  `?d=`/`?h=` library or handoff link, and render deleted papers as
+  non-clickable **Deleted** rows.
+
 ## [0.12.0] - 2026-12-07
 
 ### Added
@@ -318,6 +326,7 @@ updated, tests pass, and the production deployment is verified. Each release
 gets an annotated git tag (`vX.Y.Z`) and a GitHub Release with concise release
 notes; the changelog remains the complete record.
 
+[0.12.1]: https://github.com/lealiaxiong/paper-reader/releases/tag/v0.12.1
 [0.12.0]: https://github.com/lealiaxiong/paper-reader/releases/tag/v0.12.0
 [0.11.1]: https://github.com/lealiaxiong/paper-reader/releases/tag/v0.11.1
 [0.11.0]: https://github.com/lealiaxiong/paper-reader/releases/tag/v0.11.0

@@ -17,7 +17,7 @@ type Props = {
   data: ReaderPayload;
   url: string;
   onUrlChange: (value: string) => void;
-  onSubmit: () => boolean | void;
+  onSubmit: (value?: string) => boolean | void;
   loading: boolean;
   error: string | null;
   onHome: () => void;
@@ -322,8 +322,8 @@ export default function ReaderToolbar({
             <UrlBar
               url={url}
               onUrlChange={onUrlChange}
-              onSubmit={() => {
-                if (onSubmit() !== false) setOpen(false);
+              onSubmit={(value) => {
+                if (onSubmit(value) !== false) setOpen(false);
               }}
               loading={loading}
               error={error}

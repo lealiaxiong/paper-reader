@@ -8,7 +8,7 @@ import AccountButton from "./AccountButton";
 type Props = {
   url: string;
   onUrlChange: (value: string) => void;
-  onSubmit: () => void;
+  onSubmit: (value?: string) => void;
   loading: boolean;
   error: string | null;
   onHome: () => void;
