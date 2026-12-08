@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  parseReaderPath,
   parseSourceInput,
   sourcePath,
   type SourceId,
@@ -285,8 +286,7 @@ export default function ReaderView({ source, sourceId, handoffSlug, glossSlug, l
       // A history pick passes the full Paper Reader read path (including
       // ?d=/?h=); navigate to it directly instead of re-parsing it as an
       // arXiv URL, which would drop the library/handoff query.
-      const readerPath = target.match(/^(\/read\/arxiv\/\d{4}\.\d{4,5}(?:\?[^\s]*)?)$/)?.[1]
-        ?? target.match(/^https?:\/\/[^/]+\/read\/arxiv\/\d{4}\.\d{4,5}(?:\?[^\s]*)?$/)?.[0]?.replace(/^https?:\/\/[^/]+/, "");
+      const readerPath = parseReaderPath(target);
       if (readerPath) {
         setError(null);
         setUrl("");

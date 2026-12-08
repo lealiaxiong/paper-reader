@@ -9,6 +9,7 @@ import {
 } from "@/lib/paper";
 import {
   extractArxivId,
+  parseReaderPath,
   parseSourceId,
   parseSourceInput,
   parseSourceRoute,
@@ -101,6 +102,21 @@ describe("extractArxivId", () => {
 
   it("does not match old-style IDs (only new-style YYMM.NNNNN supported)", () => {
     expect(extractArxivId("https://arxiv.org/abs/hep-th/9901001")).toBeNull();
+  });
+});
+
+describe("parseReaderPath", () => {
+  it("preserves library and handoff queries from history recents", () => {
+    expect(parseReaderPath("/read/arxiv/2401.12345?d=AAAAAAAA")).toBe(
+      "/read/arxiv/2401.12345?d=AAAAAAAA",
+    );
+    expect(parseReaderPath("/read/arxiv/2401.12345?h=AAAAAAAA")).toBe(
+      "/read/arxiv/2401.12345?h=AAAAAAAA",
+    );
+    expect(
+      parseReaderPath("https://paper-reader.example/read/arxiv/2401.12345?d=AAAAAAAA"),
+    ).toBe("/read/arxiv/2401.12345?d=AAAAAAAA");
+    expect(parseReaderPath("https://arxiv.org/abs/2401.12345")).toBeNull();
   });
 });
 

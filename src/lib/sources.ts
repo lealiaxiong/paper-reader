@@ -42,6 +42,23 @@ export function isSourceId(value: string): value is SourceId {
   return Object.prototype.hasOwnProperty.call(SOURCES, value);
 }
 
+/**
+ * If the input is already a Paper Reader read path (e.g. from history
+ * recents, including `?d=`/`?h=` queries), return the path + query so the
+ * caller can navigate directly without losing the library/handoff slug.
+ */
+export function parseReaderPath(input: string): string | null {
+  const trimmed = input.trim();
+  const relative = trimmed.match(
+    /^(\/read\/arxiv\/\d{4}\.\d{4,5}(?:\?[^\s]*)?)$/,
+  )?.[1];
+  if (relative) return relative;
+  const absolute = trimmed.match(
+    /^https?:\/\/[^/]+\/read\/arxiv\/\d{4}\.\d{4,5}(?:\?[^\s]*)?$/,
+  )?.[0];
+  return absolute ? absolute.replace(/^https?:\/\/[^/]+/, "") : null;
+}
+
 export function parseSourceInput(input: string): SourceRef | null {
   for (const definition of Object.values(SOURCES)) {
     const id = definition.parseInput(input);

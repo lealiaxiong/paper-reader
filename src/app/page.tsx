@@ -2,7 +2,7 @@
 
 import { useCallback, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { parseSourceInput, sourcePath } from "@/lib/sources";
+import { parseReaderPath, parseSourceInput, sourcePath } from "@/lib/sources";
 import HomeHeader from "@/components/HomeHeader";
 import Landing from "@/components/Landing";
 import SiteFooter from "@/components/SiteFooter";
@@ -18,6 +18,15 @@ export default function Home() {
       const target = (input ?? url).trim();
       if (!target) {
         setError("Paste an arXiv link to open a paper.");
+        return;
+      }
+      // A history pick passes the full Paper Reader read path (including
+      // ?d=/?h=); navigate to it directly instead of re-parsing it as an
+      // arXiv URL, which would drop the library/handoff query.
+      const readerPath = parseReaderPath(target);
+      if (readerPath) {
+        setError(null);
+        startTransition(() => router.push(readerPath));
         return;
       }
       const ref = parseSourceInput(target);
