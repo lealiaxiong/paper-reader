@@ -93,6 +93,96 @@ describe("buildHandoffPayload", () => {
     ).toBeUndefined();
   });
 
+  it("resolves bibliography markers to external citation links", () => {
+    const built = buildHandoffPayload(
+      validInput({
+        paragraphs: [
+          {
+            id: "p1",
+            text: "We build on prior work [1].",
+            html: "We build on prior work @@R{r1}@@.",
+            mathTex: [],
+          },
+        ],
+        bibliography: [
+          {
+            id: "r1",
+            label: "[1]",
+            text: "Ada Lovelace. A Test Paper. arXiv:2401.01234",
+          },
+        ],
+      }),
+    );
+
+    expect(built.payload.bibliography).toEqual([
+      {
+        id: "r1",
+        label: "[1]",
+        text: "Ada Lovelace. A Test Paper. arXiv:2401.01234",
+        url: "https://arxiv.org/abs/2401.01234",
+      },
+    ]);
+    const html = built.payload.paragraphs[0].html;
+    expect(html).toContain(
+      '<a href="https://arxiv.org/abs/2401.01234" target="_blank" rel="noopener noreferrer" title="Ada Lovelace. A Test Paper. arXiv:2401.01234">[1]</a>',
+    );
+    expect(html).not.toContain("@@R");
+  });
+
+  it("falls back to Scholar when a bibliography entry has no arXiv ID or DOI", () => {
+    const built = buildHandoffPayload(
+      validInput({
+        paragraphs: [
+          {
+            id: "p1",
+            text: "We build on prior work [1].",
+            html: "We build on prior work @@R{r1}@@.",
+            mathTex: [],
+          },
+        ],
+        bibliography: [
+          {
+            id: "r1",
+            label: "[1]",
+            text: "Bender et al., (2021) Bender, E. M., Naradowsky, J. (2021). On the dangers of stochastic parrots. Patterns.",
+          },
+        ],
+      }),
+    );
+
+    expect(built.payload.bibliography?.[0].url).toContain(
+      "https://scholar.google.com/scholar?q=Bender%20On%20the%20dangers%20of%20stochastic%20parrots%202021",
+    );
+  });
+
+  it("drops unknown bibliography markers and rejects duplicate IDs", () => {
+    const built = buildHandoffPayload(
+      validInput({
+        paragraphs: [
+          {
+            id: "p1",
+            text: "Result [9].",
+            html: "Result @@R{r9}@@.",
+            mathTex: [],
+          },
+        ],
+        bibliography: [],
+      }),
+    );
+    expect(built.payload.paragraphs[0].html).not.toContain("@@R");
+
+    expect(() =>
+      buildHandoffPayload(
+        validInput({
+          bibliography: [
+            { id: "r1", label: "[1]", text: "First. arXiv:2401.01234" },
+            { id: "r1", label: "[dup]", text: "Duplicate. arXiv:2401.01235" },
+          ],
+        }),
+      ),
+    ).toThrowError(PublishPayloadError);
+  });
+
   it("sanitizes table HTML and keeps a caption-only fallback impossible", () => {
     const built = buildHandoffPayload(
       validInput({

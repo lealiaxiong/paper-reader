@@ -54,6 +54,17 @@ export interface Paragraph {
   mathTex: string[];
 }
 
+export interface BibliographyEntry {
+  /** Stable internal id, e.g. "r1" */
+  id: string;
+  /** Inline citation label shown in the reader, e.g. "[12]" or "Smith et al., 2020" */
+  label: string;
+  /** Full plain-text reference entry */
+  text: string;
+  /** Resolved external URL, when one can be determined safely */
+  url?: string;
+}
+
 export interface ReaderData {
   source: SourceId;
   sourceId: string;
@@ -63,6 +74,8 @@ export interface ReaderData {
   figures: Figure[];
   /** paraId -> [figureId, ...] */
   paraFigureMap: Record<string, string[]>;
+  /** Agent Assist bibliography entries; absent when the paper has none supplied. */
+  bibliography?: BibliographyEntry[];
   /** Extraction provenance; absent on legacy cached entries (deterministic). */
   provenance?: PaperProvenance;
   /** Source format; absent on legacy cached entries (html). */

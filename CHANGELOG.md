@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 While the project is in `0.x`, breaking user-facing changes may ship in a minor
 release.
 
+## [0.12.0] - 2026-12-07
+
+### Added
+
+- Agent Assist citation parity: publish payloads may include a `bibliography`
+  list, paragraph citations use `@@R{r1}@@` markers, and the reader resolves
+  them to external citation links while rendering a References section.
+
 ## [0.11.1] - 2026-12-06
 
 ### Changed
@@ -310,6 +318,7 @@ updated, tests pass, and the production deployment is verified. Each release
 gets an annotated git tag (`vX.Y.Z`) and a GitHub Release with concise release
 notes; the changelog remains the complete record.
 
+[0.12.0]: https://github.com/lealiaxiong/paper-reader/releases/tag/v0.12.0
 [0.11.1]: https://github.com/lealiaxiong/paper-reader/releases/tag/v0.11.1
 [0.11.0]: https://github.com/lealiaxiong/paper-reader/releases/tag/v0.11.0
 [0.10.4]: https://github.com/lealiaxiong/paper-reader/releases/tag/v0.10.4

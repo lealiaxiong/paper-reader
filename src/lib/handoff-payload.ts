@@ -4,13 +4,20 @@ import {
   PARAGRAPH_SANITIZE,
   TABLE_SANITIZE,
   buildRegexFigureMap,
+  resolveBibliographyUrl,
   toClientPayload,
 } from "./paper";
-import type { Figure, Paragraph, ReaderPayload } from "./types";
+import type {
+  BibliographyEntry,
+  Figure,
+  Paragraph,
+  ReaderPayload,
+} from "./types";
 
 export const MAX_PAYLOAD_BYTES = 2 * 1024 * 1024;
 export const MAX_PARAGRAPHS = 500;
 export const MAX_FIGURES = 100;
+export const MAX_BIBLIOGRAPHY = 200;
 export const MAX_PDF_PAGE = 200;
 
 const CONTROL_CHARS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g;
@@ -74,6 +81,15 @@ const ClientSchema = z
   })
   .strict();
 
+const BibliographySchema = z
+  .object({
+    id: z.string().regex(/^r[1-9]\d*$/),
+    label: z.string().min(1).max(200),
+    text: z.string().min(1).max(2000),
+    url: z.string().max(2000).optional(),
+  })
+  .strict();
+
 const PublishSchema = z
   .object({
     arxivId: z.string().regex(/^\d{4}\.\d{4,5}$/),
@@ -84,6 +100,7 @@ const PublishSchema = z
     paraFigureMap: z
       .record(z.string(), z.array(z.string().max(40)).max(20))
       .optional(),
+    bibliography: z.array(BibliographySchema).max(MAX_BIBLIOGRAPHY).optional(),
     client: ClientSchema.optional(),
   })
   .strict();
@@ -105,10 +122,67 @@ function plainText(value: string): string {
     .trim();
 }
 
-function sanitizeParagraph(input: PublishInput["paragraphs"][number]): Paragraph {
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function sanitizeBibliography(
+  input: PublishInput["bibliography"],
+): BibliographyEntry[] {
+  if (!input) return [];
+  const entries: BibliographyEntry[] = [];
+  for (const item of input) {
+    const label = plainText(item.label);
+    const text = plainText(item.text);
+    if (!label || !text) {
+      throw new PublishPayloadError(
+        "INVALID_SCHEMA",
+        400,
+        `Bibliography entry ${item.id} needs a label and text.`,
+      );
+    }
+    const url = resolveBibliographyUrl(text, item.url);
+    entries.push({
+      id: item.id,
+      label,
+      text,
+      ...(url ? { url } : {}),
+    });
+  }
+  return entries;
+}
+
+function applyBibliographyMarkers(
+  html: string,
+  bibliography: BibliographyEntry[],
+): string {
+  const byId = new Map(bibliography.map((entry) => [entry.id, entry]));
+  return html.replace(/@@R\{([a-zA-Z0-9_-]+)\}@@/g, (_match, id: string) => {
+    const entry = byId.get(id);
+    if (!entry) return "";
+    const label = escapeHtml(entry.label);
+    if (!entry.url) return label;
+    const url = escapeHtml(entry.url);
+    const title = escapeHtml(entry.text);
+    return `<a href="${url}" target="_blank" rel="noopener noreferrer" title="${title}">${label}</a>`;
+  });
+}
+
+function sanitizeParagraph(
+  input: PublishInput["paragraphs"][number],
+  bibliography: BibliographyEntry[],
+): Paragraph {
   const text = plainText(input.text);
   const html =
-    sanitizeHtml(input.html, PARAGRAPH_SANITIZE).replace(/\s+/g, " ").trim() ||
+    applyBibliographyMarkers(
+      sanitizeHtml(input.html, PARAGRAPH_SANITIZE).replace(/\s+/g, " ").trim(),
+      bibliography,
+    ) ||
     sanitizeHtml(text, { allowedTags: [], allowedAttributes: {} });
 
   return {
@@ -242,8 +316,14 @@ export function buildHandoffPayload(body: unknown): BuiltHandoff {
   const input = parsed.data;
   assertUnique(input.paragraphs.map((p) => p.id), "paragraph");
   assertUnique(input.figures.map((f) => f.id), "figure");
+  if (input.bibliography) {
+    assertUnique(input.bibliography.map((entry) => entry.id), "bibliography entry");
+  }
+  const bibliography = sanitizeBibliography(input.bibliography);
 
-  const paragraphs = input.paragraphs.map(sanitizeParagraph);
+  const paragraphs = input.paragraphs.map((paragraph) =>
+    sanitizeParagraph(paragraph, bibliography),
+  );
   const figures = input.figures.map(sanitizeFigure);
 
   const clientMap = filterParaFigureMap(
@@ -270,6 +350,7 @@ export function buildHandoffPayload(body: unknown): BuiltHandoff {
     paragraphs,
     figures,
     paraFigureMap: { ...clientMap, ...regexMap },
+    ...(bibliography.length ? { bibliography } : {}),
     provenance: "byom" as const,
     format: "pdf" as const,
   };
