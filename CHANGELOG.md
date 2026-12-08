@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 While the project is in `0.x`, breaking user-facing changes may ship in a minor
 release.
 
+## [0.13.1] - 2026-12-08
+
+### Changed
+
+- The reader toolbar's "New paper" button is now **Open**, with a link icon, an
+  "Open a paper" accessible name, and a ⌘K / Ctrl+K shortcut. It matches the
+  landing page's **Open** action instead of implying you can create a paper.
+- Landing copy no longer points at the input ("above") or quotes a 650px
+  column, and it describes the figure rail without assuming a desktop layout.
+- Agent Assist moved out of the landing page's Examples footnote and into the
+  site footer, which now links the Agent Assist docs and marks GitHub as
+  opening in a new tab. The package version left the footer; `/changelog`
+  already shows the current release.
+
 ## [0.13.0] - 2026-12-08
 
 ### Added

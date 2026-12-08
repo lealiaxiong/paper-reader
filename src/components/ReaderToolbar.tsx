@@ -175,6 +175,18 @@ export default function ReaderToolbar({
     };
   }, [tocOpen]);
 
+  // ⌘K / Ctrl+K opens the paper switcher from anywhere on the reader page.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setOpen(true);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
   return (
     <header className="sticky top-0 z-30 border-b border-border bg-background/90 py-3 backdrop-blur">
       <div className="mx-auto flex h-10 max-w-[1400px] items-center gap-2 px-4 sm:gap-4 sm:px-6">
@@ -350,6 +362,8 @@ export default function ReaderToolbar({
             onClick={() => setOpen((value) => !value)}
             aria-expanded={open}
             aria-controls="open-another-panel"
+            aria-label="Open a paper"
+            title="Open a paper (⌘K or Ctrl+K)"
             className="flex h-10 w-10 shrink-0 items-center justify-center gap-2 rounded-lg border border-border bg-surface-raised text-xs font-medium text-muted transition-colors hover:border-border-strong hover:text-foreground sm:w-auto sm:px-3"
           >
             <svg
@@ -360,11 +374,13 @@ export default function ReaderToolbar({
               stroke="currentColor"
               strokeWidth="2"
               strokeLinecap="round"
+              strokeLinejoin="round"
               aria-hidden="true"
             >
-              <path d="M12 5v14M5 12h14" />
+              <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+              <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
             </svg>
-            <span className="sr-only sm:not-sr-only">New paper</span>
+            <span className="sr-only sm:not-sr-only">Open</span>
           </button>
           <AccountButton />
           <ThemeToggle />

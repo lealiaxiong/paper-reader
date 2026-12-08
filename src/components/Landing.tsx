@@ -1,5 +1,3 @@
-import Link from "next/link";
-
 type Props = {
   onExample: (url: string) => void;
 };
@@ -20,9 +18,8 @@ export default function Landing({ onExample }: Props) {
             A reading view for arXiv papers.
           </h1>
           <p className="mt-5 max-w-xl font-reading text-[17px] leading-relaxed text-muted">
-            Paste a link above to open the paper in a 650px column. Figures
-            appear in a rail beside the text, next to the paragraphs that
-            mention them.
+            Paste any arXiv link to open it in a calm reading column. As you
+            scroll, the figure each paragraph cites stays in view.
           </p>
 
           <div className="mt-7">
@@ -44,18 +41,6 @@ export default function Landing({ onExample }: Props) {
                 </button>
               ))}
             </div>
-            <p className="mt-4 max-w-md text-[13px] leading-relaxed text-subtle">
-              <span className="font-medium text-muted">Agent Assist</span> uses
-              your own AI agent for PDF-only papers and for “In short” figure
-              notes.{" "}
-              <Link
-                href="/docs/agent-assist"
-                className="text-accent underline decoration-accent/40 underline-offset-2 hover:text-accent-strong"
-              >
-                Learn how
-              </Link>
-              .
-            </p>
           </div>
         </div>
 
