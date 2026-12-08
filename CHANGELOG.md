@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 While the project is in `0.x`, breaking user-facing changes may ship in a minor
 release.
 
+## [0.12.2] - 2026-12-07
+
+### Fixed
+
+- History recents picked from the landing-page header now navigate directly,
+  like the reader toolbar version.
+
 ## [0.12.1] - 2026-12-07
 
 ### Fixed
@@ -326,6 +333,7 @@ updated, tests pass, and the production deployment is verified. Each release
 gets an annotated git tag (`vX.Y.Z`) and a GitHub Release with concise release
 notes; the changelog remains the complete record.
 
+[0.12.2]: https://github.com/lealiaxiong/paper-reader/releases/tag/v0.12.2
 [0.12.1]: https://github.com/lealiaxiong/paper-reader/releases/tag/v0.12.1
 [0.12.0]: https://github.com/lealiaxiong/paper-reader/releases/tag/v0.12.0
 [0.11.1]: https://github.com/lealiaxiong/paper-reader/releases/tag/v0.11.1
