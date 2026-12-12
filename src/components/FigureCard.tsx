@@ -13,8 +13,8 @@ type Props = {
   /** True when this figure is linked from the currently visible paragraph */
   active: boolean;
   /**
-   * Compact height budget for clamping media + caption (mobile drawer).
-   * Undefined on desktop (sidebar scrolls the whole list vertically).
+   * Compact media height budget for the mobile drawer. Captions are never
+   * clamped — the drawer scrolls, so the full caption stays readable.
    */
   compact?: boolean;
   /** Who wrote the figure explanations, for attribution. */
@@ -150,12 +150,7 @@ export default function FigureCard({ figure, active, arxivId, explanationSource,
           </div>
         )}
         {figure.caption && (
-          <p
-            className={`mt-2.5 font-reading text-[13px] leading-[1.55] text-muted ${
-              compact ? "line-clamp-4" : ""
-            }`}
-            title={compact ? figure.caption : undefined}
-          >
+          <p className="mt-2.5 font-reading text-[13px] leading-[1.55] text-muted">
             {figure.caption}
           </p>
         )}

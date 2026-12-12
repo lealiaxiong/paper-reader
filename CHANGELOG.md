@@ -19,9 +19,18 @@ release.
   the paper title keeps its space even on library pages with the PDF pane.
 - The fixed figure drawer now pads the page below the footer, so the footer
   links are no longer covered on mobile.
+- The mobile figure sheet is one vertical list instead of a horizontal strip
+  with per-card vertical scrolling, so a swipe always does one thing. Captions
+  are no longer clamped at four lines.
+- The collapsed drawer bar now shows a 40px preview of the current figure with
+  its label and number on two lines, instead of a caption truncated to a dozen
+  characters.
 
 ### Fixed
 
+- Scrolling the open figure sheet no longer fights the carousel: the sheet
+  repositions only on open, paragraph change, or an arrow press, and the bar
+  label, counter, and sheet stay on the same figure.
 - The expanded figure sheet now locks the page behind it. A stray swipe can no
   longer scroll the paper and swap the open figure mid-gesture.
 - The figure sheet is capped below the sticky header, so it no longer slides
@@ -30,6 +39,8 @@ release.
   bar.
 - The drawer's expand control is now a proper 16px chevron in a 28px target
   with padding from the right edge, instead of a 10px glyph flush against it.
+- The sheet header now reports "2 figures" when a paragraph cites several,
+  instead of a "1 / 2" counter that implied a carousel.
 
 ## [0.13.1] - 2026-12-08
 

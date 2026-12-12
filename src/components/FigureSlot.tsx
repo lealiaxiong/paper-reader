@@ -17,14 +17,13 @@ type Props = {
  * changes never reflow the reading column. Shows the figure(s) cited by the
  * focused paragraph, or a browse entry when none is.
  *
- * When a paragraph is in focus, the strip shows only the referenced
+ * When a paragraph is in focus, the sheet lists only the referenced
  * figures/tables — a "Show all n" toggle switches to browsing everything.
- * The current figure is scrolled into view on paragraph change, cycling,
- * or open — instantly, and never in response to the user scrolling.
- * The toggle state resets when the focused paragraph changes.
- *
- * Paragraphs referencing multiple figures get a carousel (‹ i/n ›) in the
- * bar to cycle just the referenced ones, mirroring the desktop sidebar.
+ * The sheet is a single vertical scroller (no nested carousel): the bar's
+ * ‹ i/n › arrows cycle the referenced figures and scroll the sheet to the
+ * matching card. A thumbnail in the bar shows the current figure at a glance.
+ * The sheet scrolls to the current figure on open, on paragraph change, and
+ * when the arrows move it — never in response to the user scrolling.
  */
 export default function FigureSlot({ data, activeParaId, activeFigureIds }: Props) {
   const [expanded, setExpanded] = useState(false);
@@ -58,21 +57,28 @@ export default function FigureSlot({ data, activeParaId, activeFigureIds }: Prop
   const showAll = !!current && showAllFor === activeParaId;
   const visible = showAll || !current ? data.figures : focused;
 
-  // Measure which card is snapped in view, for the "n / total" counter.
-  // When the strip shows only the referenced cards, swiping it also drives
-  // the carousel, so the bar and arrows stay in sync with the swipe.
+  // Track the card at the top of the sheet. In the filtered view the scroll
+  // position also drives the bar carousel, so the arrows, the bar label, and
+  // the sheet stay on the same figure.
   const filtered = !!current && !showAll;
   const measure = useCallback(() => {
-    const strip = sheetRef.current;
-    const first = strip?.firstElementChild as HTMLElement | null;
-    if (!strip || !first) return;
-    const gap = parseFloat(getComputedStyle(strip).columnGap || "0");
-    const step = first.offsetWidth + gap;
-    if (step <= 0) return;
-    const i = Math.round(strip.scrollLeft / step);
-    setIndex(i);
+    const list = sheetRef.current;
+    if (!list || list.children.length === 0) return;
+    const top = list.getBoundingClientRect().top;
+    let best = 0;
+    let bestDist = Infinity;
+    Array.from(list.children).forEach((child, i) => {
+      const dist = Math.abs(
+        (child as HTMLElement).getBoundingClientRect().top - top,
+      );
+      if (dist < bestDist) {
+        bestDist = dist;
+        best = i;
+      }
+    });
+    setIndex(best);
     if (filtered) {
-      const clampedI = Math.max(0, Math.min(focused.length - 1, i));
+      const clampedI = Math.max(0, Math.min(focused.length - 1, best));
       setCarousel((c) =>
         c.paraId === activeParaId && c.index === clampedI
           ? c
@@ -81,20 +87,45 @@ export default function FigureSlot({ data, activeParaId, activeFigureIds }: Prop
     }
   }, [filtered, focused.length, activeParaId]);
 
-  // Position the strip on the focused figure. Called on paragraph change
-  // and when the drawer is opened — deliberately not on strip scroll.
-  const scrollToFocused = useCallback(() => {
-    const strip = sheetRef.current;
-    if (!strip || !current) return;
-    const el = strip.querySelector<HTMLElement>(`#fig-${CSS.escape(current.id)}`);
+  // Scroll the sheet so a figure's card sits at the top. Stable identity: it
+  // only touches the DOM, so it never re-triggers the sync effect.
+  const scrollToFigure = useCallback((id: string) => {
+    const list = sheetRef.current;
+    if (!list) return;
+    const el = list.querySelector<HTMLElement>(`#fig-${CSS.escape(id)}`);
     if (!el) return;
-    strip.scrollTo({
-      left: el.getBoundingClientRect().left - strip.getBoundingClientRect().left
-        + strip.scrollLeft - (strip.clientWidth - el.clientWidth) / 2,
-      // Instant jump — smooth scrolling flies past every figure in between.
-      behavior: "auto",
-    });
-  }, [current]);
+    const delta =
+      el.getBoundingClientRect().top - list.getBoundingClientRect().top;
+    // Instant jump — smooth scrolling flies past every figure in between.
+    list.scrollTo({ top: list.scrollTop + delta - 8, behavior: "auto" });
+  }, []);
+
+  // The bar arrows move the carousel and, when the sheet is open, pull it to
+  // the matching card.
+  const goTo = (next: number) => {
+    if (total === 0) return;
+    const i = Math.max(0, Math.min(total - 1, next));
+    setCarouselIndex(i);
+    if (expanded) scrollToFigure(focused[i].id);
+  };
+
+  // Only the snapshot changes that should reposition the sheet: opening,
+  // a new paragraph, or toggling "Show all". User scrolling updates the
+  // carousel but must never yank the sheet, hence the anchor guard.
+  const anchorRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!expanded) {
+      anchorRef.current = null;
+      return;
+    }
+    const anchor = `${activeParaId ?? ""}|${showAll}`;
+    if (anchorRef.current !== anchor) {
+      anchorRef.current = anchor;
+      if (current) scrollToFigure(current.id);
+    }
+    const raf = requestAnimationFrame(measure);
+    return () => cancelAnimationFrame(raf);
+  }, [activeParaId, expanded, showAll, current, scrollToFigure, measure]);
 
   const onScroll = () => {
     if (rafRef.current) return;
@@ -103,15 +134,6 @@ export default function FigureSlot({ data, activeParaId, activeFigureIds }: Prop
       measure();
     });
   };
-
-  useEffect(() => {
-    if (!expanded) return;
-    scrollToFocused();
-    // The strip's cards change on toggle and it remounts on every open, so
-    // sample the position once after mount/toggle.
-    const raf = requestAnimationFrame(measure);
-    return () => cancelAnimationFrame(raf);
-  }, [activeParaId, expanded, showAll, scrollToFocused, measure]);
 
   useEffect(() => () => cancelAnimationFrame(rafRef.current), []);
 
@@ -164,11 +186,12 @@ export default function FigureSlot({ data, activeParaId, activeFigureIds }: Prop
   if (data.figures.length === 0) return null;
 
   const label = current
-    ? `${current.label}${total > 1 ? ` · ${clamped + 1}/${total}` : ""}`
+    ? `${current.label}${total > 1 ? ` · ${clamped + 1} of ${total}` : ""}`
     : `Figures & tables (${data.figures.length})`;
   const summary = current
     ? current.caption || "Figure cited by this paragraph"
     : "Browse all figures and tables";
+  const thumbUrl = current?.imageUrls?.[0] ?? current?.imageUrl ?? null;
   const hasExplanations = data.figures.some((figure) => !!figure.explanation);
   const hasAgentNotes =
     data.explanationSource === "byom" && hasExplanations;
@@ -188,17 +211,19 @@ export default function FigureSlot({ data, activeParaId, activeFigureIds }: Prop
         <div id="figure-sheet" className="border-b border-border">
           <div className="flex items-center justify-between gap-3 px-4 pt-2.5">
             <span className="min-w-0 truncate font-sans text-xs font-semibold text-subtle">
-              {current && !showAll ? "Cited by this paragraph" : "All figures & tables"}
+              {current && !showAll
+                ? `${total} ${total === 1 ? "figure" : "figures"} cited by this paragraph`
+                : "All figures & tables"}
             </span>
             <div className="flex shrink-0 items-center gap-3">
-              <span
-                className="font-sans text-xs font-medium tabular-nums text-subtle"
-                aria-hidden="true"
-              >
-                {current && !showAll
-                  ? `${clamped + 1} / ${total}`
-                  : `${index + 1} / ${data.figures.length}`}
-              </span>
+              {(!current || showAll) && (
+                <span
+                  className="font-sans text-xs font-medium tabular-nums text-subtle"
+                  aria-hidden="true"
+                >
+                  {index + 1} / {data.figures.length}
+                </span>
+              )}
               {current && (
                 <button
                   type="button"
@@ -248,31 +273,26 @@ export default function FigureSlot({ data, activeParaId, activeFigureIds }: Prop
               </p>
             )
           )}
-          {/* Height is capped below the sticky header so the sheet never
-              slides over the toolbar. Cards scroll internally (vertically)
-              and align to the top so neighbours are never cut off by flex
-              stretch. */}
+          {/* One vertical scroller for the whole sheet — no nested horizontal
+              carousel and no per-card scroll, so a single gesture always does
+              the same thing. Height is capped below the sticky header. */}
           <div
             ref={sheetRef}
             onScroll={onScroll}
-            className="flex max-h-[calc(100dvh-var(--header-height)-8.5rem-env(safe-area-inset-bottom))] snap-x snap-mandatory items-start justify-center-safe gap-3 overflow-x-auto overscroll-x-contain px-[7vw] pb-3 pt-2"
+            className="max-h-[calc(100dvh-var(--header-height)-8.5rem-env(safe-area-inset-bottom))] space-y-3 overflow-y-auto overscroll-contain px-4 pb-3 pt-2"
           >
             {visible.map((f) => (
               <div
                 key={f.id}
-                className="w-[86vw] max-w-[430px] shrink-0 snap-center"
+                className="mx-auto w-full max-w-[480px]"
               >
-                {/* Inner vertical scroll: the strip itself is horizontal-only,
-                    so each card owns its own scroll for tall content. */}
-                <div className="max-h-[calc(100dvh-var(--header-height)-10.5rem-env(safe-area-inset-bottom))] overflow-y-auto overscroll-contain">
-                  <FigureCard
-                    figure={f}
-                    arxivId={data.sourceId}
-                    explanationSource={data.explanationSource}
-                    active={activeFigureIds.has(f.id)}
-                    compact
-                  />
-                </div>
+                <FigureCard
+                  figure={f}
+                  arxivId={data.sourceId}
+                  explanationSource={data.explanationSource}
+                  active={activeFigureIds.has(f.id)}
+                  compact
+                />
               </div>
             ))}
           </div>
@@ -282,7 +302,7 @@ export default function FigureSlot({ data, activeParaId, activeFigureIds }: Prop
         {total > 1 && (
           <button
             type="button"
-            onClick={() => setCarouselIndex(clamped - 1)}
+            onClick={() => goTo(clamped - 1)}
             disabled={clamped === 0}
             aria-label="Previous figure cited by this paragraph"
             className="w-12 shrink-0 text-xl text-accent disabled:cursor-not-allowed disabled:opacity-30"
@@ -298,11 +318,56 @@ export default function FigureSlot({ data, activeParaId, activeFigureIds }: Prop
           aria-controls="figure-sheet"
           className="flex min-w-0 flex-1 items-center gap-2.5 pl-2 pr-2.5 text-left"
         >
-          <span className="max-w-[48%] shrink-0 truncate font-sans text-xs font-semibold text-accent">
-            {label}
+          {/* 40px preview of the current figure. Tables and PDF crops get an
+              icon: rasterising them at this size is illegible and streaming a
+              PDF crop for a thumbnail is not worth it. */}
+          <span className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-md border border-media-border bg-media text-media-foreground/60">
+            {thumbUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={thumbUrl}
+                alt=""
+                className="h-full w-full object-contain"
+                loading="lazy"
+              />
+            ) : (
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                {current?.tableHtml ? (
+                  <>
+                    <rect x="3" y="4" width="18" height="16" rx="2" />
+                    <path d="M3 10h18M9 4v16" />
+                  </>
+                ) : current?.pdfPage ? (
+                  <>
+                    <rect x="5" y="3" width="14" height="18" rx="2" />
+                    <path d="M9 8h6M9 12h6M9 16h4" />
+                  </>
+                ) : (
+                  <>
+                    <rect x="3" y="4" width="18" height="16" rx="2" />
+                    <path d="m4 17 5-5 4 4 3-3 4 4" />
+                  </>
+                )}
+              </svg>
+            )}
           </span>
-          <span className="min-w-0 flex-1 truncate font-sans text-[13px] text-muted">
-            {summary}
+          <span className="min-w-0 flex-1">
+            <span className="block truncate font-sans text-xs font-semibold text-accent">
+              {label}
+            </span>
+            <span className="mt-0.5 block truncate font-sans text-[12px] leading-tight text-muted">
+              {summary}
+            </span>
           </span>
           <span
             className="ml-1 grid h-7 w-7 shrink-0 place-items-center rounded-md bg-surface text-muted"
@@ -328,7 +393,7 @@ export default function FigureSlot({ data, activeParaId, activeFigureIds }: Prop
         {total > 1 && (
           <button
             type="button"
-            onClick={() => setCarouselIndex(clamped + 1)}
+            onClick={() => goTo(clamped + 1)}
             disabled={clamped === total - 1}
             aria-label="Next figure cited by this paragraph"
             className="w-12 shrink-0 text-xl text-accent disabled:cursor-not-allowed disabled:opacity-30"
