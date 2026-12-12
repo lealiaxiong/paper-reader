@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 While the project is in `0.x`, breaking user-facing changes may ship in a minor
 release.
 
-## [Unreleased]
+## [0.14.0] - 2026-12-12
 
 ### Changed
 
