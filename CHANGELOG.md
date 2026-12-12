@@ -20,6 +20,17 @@ release.
 - The fixed figure drawer now pads the page below the footer, so the footer
   links are no longer covered on mobile.
 
+### Fixed
+
+- The expanded figure sheet now locks the page behind it. A stray swipe can no
+  longer scroll the paper and swap the open figure mid-gesture.
+- The figure sheet is capped below the sticky header, so it no longer slides
+  over the reading toolbar (and the URL controls) when a figure is tall.
+- The expanded figure sheet has a close button, and Escape returns focus to the
+  bar.
+- The drawer's expand control is now a proper 16px chevron in a 28px target
+  with padding from the right edge, instead of a 10px glyph flush against it.
+
 ## [0.13.1] - 2026-12-08
 
 ### Changed

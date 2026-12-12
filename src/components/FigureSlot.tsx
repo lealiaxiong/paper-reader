@@ -30,6 +30,8 @@ export default function FigureSlot({ data, activeParaId, activeFigureIds }: Prop
   const [expanded, setExpanded] = useState(false);
   const [index, setIndex] = useState(0);
   const sheetRef = useRef<HTMLDivElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const toggleRef = useRef<HTMLButtonElement>(null);
   const rafRef = useRef(0);
 
   // Paragraph-scoped carousel (like the desktop sidebar): resets to the
@@ -116,10 +118,47 @@ export default function FigureSlot({ data, activeParaId, activeFigureIds }: Prop
   useEffect(() => {
     if (!expanded) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setExpanded(false);
+      if (e.key === "Escape") {
+        setExpanded(false);
+        toggleRef.current?.focus();
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
+  }, [expanded]);
+
+  // Freeze the page behind the open sheet: a stray swipe must not scroll the
+  // paper (which would move the active paragraph and swap the open figure).
+  // overflow:hidden covers mouse/trackpad; the touchmove guard covers iOS,
+  // where the root can still rubber-band. Touches inside the sheet are left
+  // alone so the strip and cards keep scrolling.
+  useEffect(() => {
+    if (!expanded) return;
+    const root = document.documentElement;
+    const body = document.body;
+    const previousRootOverflow = root.style.overflow;
+    const previousBodyOverflow = body.style.overflow;
+    const previousRootPaddingRight = root.style.paddingRight;
+    // Removing the scrollbar widens the page; pad the gutter back so the
+    // centered column does not shift when the sheet opens.
+    const gutter = window.innerWidth - root.clientWidth;
+    root.style.overflow = "hidden";
+    body.style.overflow = "hidden";
+    if (gutter > 0) root.style.paddingRight = `${gutter}px`;
+
+    const onTouchMove = (e: TouchEvent) => {
+      if (!containerRef.current?.contains(e.target as Node)) {
+        e.preventDefault();
+      }
+    };
+    document.addEventListener("touchmove", onTouchMove, { passive: false });
+
+    return () => {
+      root.style.overflow = previousRootOverflow;
+      body.style.overflow = previousBodyOverflow;
+      root.style.paddingRight = previousRootPaddingRight;
+      document.removeEventListener("touchmove", onTouchMove);
+    };
   }, [expanded]);
 
   if (data.figures.length === 0) return null;
@@ -140,17 +179,18 @@ export default function FigureSlot({ data, activeParaId, activeFigureIds }: Prop
 
   return (
     <div
+      ref={containerRef}
       className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur xl:hidden"
       role="region"
       aria-label="Figures and tables"
     >
       {expanded && (
-        <div className="border-b border-border">
+        <div id="figure-sheet" className="border-b border-border">
           <div className="flex items-center justify-between gap-3 px-4 pt-2.5">
-            <span className="font-sans text-xs font-semibold text-subtle">
+            <span className="min-w-0 truncate font-sans text-xs font-semibold text-subtle">
               {current && !showAll ? "Cited by this paragraph" : "All figures & tables"}
             </span>
-            <div className="flex items-center gap-3">
+            <div className="flex shrink-0 items-center gap-3">
               <span
                 className="font-sans text-xs font-medium tabular-nums text-subtle"
                 aria-hidden="true"
@@ -168,6 +208,29 @@ export default function FigureSlot({ data, activeParaId, activeFigureIds }: Prop
                   {showAll ? `Only cited (${total})` : `Show all ${data.figures.length}`}
                 </button>
               )}
+              <button
+                type="button"
+                onClick={() => {
+                  setExpanded(false);
+                  toggleRef.current?.focus();
+                }}
+                aria-label="Close figures"
+                title="Close"
+                className="-mr-2 grid h-8 w-8 shrink-0 place-items-center rounded-md text-muted transition-colors hover:bg-accent-soft hover:text-foreground"
+              >
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  aria-hidden="true"
+                >
+                  <path d="M6 6l12 12M18 6 6 18" />
+                </svg>
+              </button>
             </div>
           </div>
           {hasAgentNotes ? (
@@ -185,14 +248,14 @@ export default function FigureSlot({ data, activeParaId, activeFigureIds }: Prop
               </p>
             )
           )}
-          {/* Height is capped to the viewport so a tall image + long
-              caption can never push the sheet past the screen. Cards
-              scroll internally (vertically) and align to the top so
-              neighbours are never cut off by flex stretch. */}
+          {/* Height is capped below the sticky header so the sheet never
+              slides over the toolbar. Cards scroll internally (vertically)
+              and align to the top so neighbours are never cut off by flex
+              stretch. */}
           <div
             ref={sheetRef}
             onScroll={onScroll}
-            className="flex max-h-[calc(100dvh-8.75rem)] snap-x snap-mandatory items-start justify-center-safe gap-3 overflow-x-auto overscroll-x-contain px-[7vw] pb-3 pt-2"
+            className="flex max-h-[calc(100dvh-var(--header-height)-8.5rem-env(safe-area-inset-bottom))] snap-x snap-mandatory items-start justify-center-safe gap-3 overflow-x-auto overscroll-x-contain px-[7vw] pb-3 pt-2"
           >
             {visible.map((f) => (
               <div
@@ -201,7 +264,7 @@ export default function FigureSlot({ data, activeParaId, activeFigureIds }: Prop
               >
                 {/* Inner vertical scroll: the strip itself is horizontal-only,
                     so each card owns its own scroll for tall content. */}
-                <div className="max-h-[calc(100dvh-10.5rem)] overflow-y-auto overscroll-contain">
+                <div className="max-h-[calc(100dvh-var(--header-height)-10.5rem-env(safe-area-inset-bottom))] overflow-y-auto overscroll-contain">
                   <FigureCard
                     figure={f}
                     arxivId={data.sourceId}
@@ -228,10 +291,12 @@ export default function FigureSlot({ data, activeParaId, activeFigureIds }: Prop
           </button>
         )}
         <button
+          ref={toggleRef}
           type="button"
           onClick={() => setExpanded((v) => !v)}
           aria-expanded={expanded}
-          className="flex min-w-0 flex-1 items-center gap-2.5 px-2 text-left"
+          aria-controls="figure-sheet"
+          className="flex min-w-0 flex-1 items-center gap-2.5 pl-2 pr-2.5 text-left"
         >
           <span className="max-w-[48%] shrink-0 truncate font-sans text-xs font-semibold text-accent">
             {label}
@@ -239,8 +304,25 @@ export default function FigureSlot({ data, activeParaId, activeFigureIds }: Prop
           <span className="min-w-0 flex-1 truncate font-sans text-[13px] text-muted">
             {summary}
           </span>
-          <span className="shrink-0 text-subtle" aria-hidden="true">
-            {expanded ? "▾" : "▴"}
+          <span
+            className="ml-1 grid h-7 w-7 shrink-0 place-items-center rounded-md bg-surface text-muted"
+            aria-hidden="true"
+          >
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d={expanded ? "m6 9 6 6 6-6" : "m6 15 6-6 6 6"} />
+            </svg>
+          </span>
+          <span className="sr-only">
+            {expanded ? "Collapse figures" : "Expand figures"}
           </span>
         </button>
         {total > 1 && (
