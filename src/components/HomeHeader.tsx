@@ -14,7 +14,13 @@ type Props = {
   onHome: () => void;
 };
 
-/** Landing/fallback header with the paper URL form. */
+/**
+ * Landing/fallback header with the paper URL form.
+ *
+ * On phones the form gets its own row under the brand and chrome, so the
+ * input is never squeezed between four other controls. The header only
+ * sticks at sm+ to keep the mobile viewport free.
+ */
 export default function HomeHeader({
   url,
   onUrlChange,
@@ -24,10 +30,11 @@ export default function HomeHeader({
   onHome,
 }: Props) {
   return (
-    <header className="sticky top-0 z-20 border-b border-border bg-background/90 py-3 backdrop-blur">
-      <div className="mx-auto flex max-w-[1400px] items-start gap-3 px-4 sm:gap-5 sm:px-6">
-        <BrandButton onClick={onHome} className="mt-1" />
-        <div className="min-w-0 flex-1">
+    <header className="z-20 border-b border-border bg-background/90 py-3 backdrop-blur sm:sticky sm:top-0">
+      <div className="mx-auto flex max-w-[1400px] flex-wrap items-center gap-x-3 gap-y-2 px-4 sm:flex-nowrap sm:gap-5 sm:px-6">
+        <BrandButton onClick={onHome} />
+        {/* order-* puts the form on row two below sm without duplicating it. */}
+        <div className="order-3 w-full min-w-0 sm:order-none sm:w-auto sm:flex-1">
           <UrlBar
             url={url}
             onUrlChange={onUrlChange}
@@ -36,8 +43,10 @@ export default function HomeHeader({
             error={error}
           />
         </div>
-        <AccountButton />
-        <ThemeToggle />
+        <div className="order-2 ml-auto flex items-center gap-2 sm:order-none sm:ml-0">
+          <AccountButton />
+          <ThemeToggle />
+        </div>
       </div>
     </header>
   );

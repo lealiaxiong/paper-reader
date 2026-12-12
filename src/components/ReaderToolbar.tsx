@@ -59,17 +59,24 @@ export default function ReaderToolbar({
   const [open, setOpen] = useState(false);
   const [byomOpen, setByomOpen] = useState(false);
   const [tocOpen, setTocOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const tocButtonRef = useRef<HTMLButtonElement>(null);
   const tocPanelRef = useRef<HTMLDivElement>(null);
   const byomButtonRef = useRef<HTMLButtonElement>(null);
   const byomPanelRef = useRef<HTMLDivElement>(null);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const menuPanelRef = useRef<HTMLDivElement>(null);
   const paperRef = { source: data.source, id: data.sourceId };
   const isByom = data.provenance === "byom" || library;
   const tocSections = data.sections ?? [];
   const showToc = tocSections.length >= 2;
   const hasReferences = Boolean(data.bibliography?.length);
+  const accountsConfigured = Boolean(
+    process.env.NEXT_PUBLIC_SUPABASE_URL &&
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+  );
   const scrollToAnchor = (anchor: string) => {
     document
       .getElementById(anchor)
@@ -187,6 +194,38 @@ export default function ReaderToolbar({
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
+  // Mobile overflow menu: outside tap or Escape closes it and returns focus.
+  useEffect(() => {
+    if (!menuOpen) return;
+
+    const onPointerDown = (e: PointerEvent) => {
+      const target = e.target as Node;
+      if (
+        menuPanelRef.current?.contains(target) ||
+        menuButtonRef.current?.contains(target)
+      ) {
+        return;
+      }
+      setMenuOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setMenuOpen(false);
+        menuButtonRef.current?.focus();
+      }
+    };
+
+    document.addEventListener("pointerdown", onPointerDown);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [menuOpen]);
+
+  const menuRow =
+    "flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-left text-sm text-foreground transition-colors hover:bg-accent-soft";
+
   return (
     <header className="sticky top-0 z-30 border-b border-border bg-background/90 py-3 backdrop-blur">
       <div className="mx-auto flex h-10 max-w-[1400px] items-center gap-2 px-4 sm:gap-4 sm:px-6">
@@ -241,7 +280,7 @@ export default function ReaderToolbar({
 
         {/* Paper actions for the currently open paper */}
         {(onTogglePdf || library) && (
-          <div className="flex items-center gap-2 border-l border-border pl-3">
+          <div className="hidden items-center gap-2 border-l border-border pl-3 sm:flex">
             {onTogglePdf && (
               <button
                 type="button"
@@ -382,10 +421,127 @@ export default function ReaderToolbar({
             </svg>
             <span className="sr-only sm:not-sr-only">Open</span>
           </button>
-          <AccountButton />
-          <ThemeToggle />
+          <div className="hidden items-center gap-2 sm:flex">
+            <AccountButton />
+            <ThemeToggle />
+          </div>
+          <button
+            ref={menuButtonRef}
+            type="button"
+            onClick={() => setMenuOpen((value) => !value)}
+            aria-expanded={menuOpen}
+            aria-controls="paper-menu"
+            aria-label="More actions"
+            title="More actions"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-border bg-surface-raised text-muted transition-colors hover:border-border-strong hover:text-foreground sm:hidden"
+          >
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="currentColor"
+              aria-hidden="true"
+            >
+              <circle cx="5" cy="12" r="1.7" />
+              <circle cx="12" cy="12" r="1.7" />
+              <circle cx="19" cy="12" r="1.7" />
+            </svg>
+          </button>
         </div>
       </div>
+
+      {menuOpen && (
+        <div
+          id="paper-menu"
+          ref={menuPanelRef}
+          role="dialog"
+          aria-label="More actions"
+          className="absolute right-4 top-full z-40 mt-1 w-64 rounded-lg border border-border bg-surface-raised p-1 shadow-xl sm:hidden"
+        >
+          {onTogglePdf && (
+            <button
+              type="button"
+              onClick={() => {
+                onTogglePdf();
+                setMenuOpen(false);
+              }}
+              aria-pressed={Boolean(pdfOpen)}
+              className={menuRow}
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                <rect x="3" y="4" width="18" height="16" rx="2" />
+                <path d="M15 4v16" />
+              </svg>
+              {pdfOpen ? "Hide PDF column" : "Show PDF column"}
+            </button>
+          )}
+          {library && libraryOwned && (
+            <>
+              <p className="flex items-center gap-2.5 px-3 py-2 text-sm text-accent-strong">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M20 6L9 17l-5-5" />
+                </svg>
+                Saved in your library
+              </p>
+              {onDeleteLibrary && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    onDeleteLibrary();
+                  }}
+                  className="flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-left text-sm text-red-600 transition-colors hover:bg-accent-soft"
+                >
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                    <path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14" />
+                  </svg>
+                  Delete from library
+                </button>
+              )}
+            </>
+          )}
+          {library && !libraryOwned && (
+            signedIn && onForkLibrary ? (
+              <button
+                type="button"
+                onClick={() => {
+                  onForkLibrary();
+                  setMenuOpen(false);
+                }}
+                className={menuRow}
+              >
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                  <path d="M6 3h12v18l-6-4-6 4V3Z" />
+                </svg>
+                Save to library
+              </button>
+            ) : signedIn === false ? (
+              <a href="/account" className={menuRow}>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                  <path d="M6 3h12v18l-6-4-6 4V3Z" />
+                </svg>
+                Sign in to save
+              </a>
+            ) : null
+          )}
+          {(onTogglePdf || library) && (
+            <div className="my-1 border-t border-border" />
+          )}
+          {accountsConfigured && signedIn !== null && (
+            <a href="/account" className={menuRow}>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                <circle cx="12" cy="8" r="4" />
+                <path d="M4 21c0-4 4-6 8-6s8 2 8 6" />
+              </svg>
+              {signedIn ? "Account" : "Sign in"}
+            </a>
+          )}
+          <div className="flex items-center justify-between gap-3 py-1.5 pl-3 pr-1.5">
+            <span className="text-sm text-foreground">Theme</span>
+            <ThemeToggle />
+          </div>
+        </div>
+      )}
 
       {open && (
         <div

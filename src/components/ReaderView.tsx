@@ -435,7 +435,15 @@ export default function ReaderView({ source, sourceId, handoffSlug, glossSlug, l
   }
 
   return (
-    <div className="flex min-h-full flex-col">
+    <div
+      className={`flex min-h-full flex-col ${
+        // The fixed figure drawer sits over the page bottom below xl. Pad the
+        // whole column (not just <main>) so the footer clears it too.
+        data.figures.length > 0
+          ? "pb-[calc(3.5rem+env(safe-area-inset-bottom))] xl:pb-0"
+          : ""
+      }`}
+    >
       <a
         href="#paper"
         className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-3 focus:z-50 focus:rounded-lg focus:border focus:border-border focus:bg-surface-raised focus:px-3 focus:py-2 focus:text-sm focus:text-foreground focus:shadow-lg"
@@ -470,7 +478,7 @@ export default function ReaderView({ source, sourceId, handoffSlug, glossSlug, l
       />
 
       <main
-        className={`mx-auto w-full max-w-[1400px] pb-[calc(3.5rem+env(safe-area-inset-bottom))] xl:items-stretch xl:px-4 xl:pb-0 ${
+        className={`mx-auto w-full max-w-[1400px] xl:items-stretch xl:px-4 ${
           pdfOpen
             ? data.figures.length > 0
               ? "xl:grid xl:grid-cols-[minmax(0,650px)_minmax(0,360px)_minmax(0,420px)] xl:justify-center xl:gap-6"

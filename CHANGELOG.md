@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 While the project is in `0.x`, breaking user-facing changes may ship in a minor
 release.
 
+## [Unreleased]
+
+### Changed
+
+- Mobile landing/fallback header: the URL form now gets its own row below the
+  brand and account/theme controls, so the input is no longer squeezed to
+  ~100px. The header only sticks at `sm` and up.
+- Reader toolbar on phones: PDF, library save/delete, account, and theme now
+  live in a single "More actions" menu. Contents and Open stay in the bar, so
+  the paper title keeps its space even on library pages with the PDF pane.
+- The fixed figure drawer now pads the page below the footer, so the footer
+  links are no longer covered on mobile.
+
 ## [0.13.1] - 2026-12-08
 
 ### Changed
