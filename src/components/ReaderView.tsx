@@ -81,6 +81,16 @@ export default function ReaderView({ source, sourceId, handoffSlug, glossSlug, l
     skillVersion?: string;
   } | null>(null);
   const [activeParaId, setActiveParaId] = useState<string | null>(null);
+  // TOC collapse lives here because the reading column reserves a left rail
+  // for it at xl; the nav itself is fixed-positioned.
+  const [tocCollapsed, setTocCollapsed] = useState(() => {
+    if (typeof window === "undefined") return false;
+    try {
+      return window.localStorage.getItem("paper-reader:toc-collapsed") === "1";
+    } catch {
+      return false;
+    }
+  });
 
   useEffect(() => {
     const controller = new AbortController();
@@ -311,6 +321,21 @@ export default function ReaderView({ source, sourceId, handoffSlug, glossSlug, l
     router.push("/");
   }, [router]);
 
+  const toggleToc = useCallback(() => {
+    setTocCollapsed((collapsed) => {
+      const next = !collapsed;
+      try {
+        window.localStorage.setItem(
+          "paper-reader:toc-collapsed",
+          next ? "1" : "0",
+        );
+      } catch {
+        // Non-fatal: preference simply won't persist.
+      }
+      return next;
+    });
+  }, []);
+
   const activeFigureIds = useMemo(
     () =>
       new Set<string>(
@@ -434,6 +459,10 @@ export default function ReaderView({ source, sourceId, handoffSlug, glossSlug, l
     );
   }
 
+  // The TOC renders only at xl with at least two sections; reserve its rail
+  // only when it is actually there, so the paper column never runs under it.
+  const tocVisible = (data.sections?.length ?? 0) >= 2;
+
   return (
     <div
       className={`flex min-h-full flex-col ${
@@ -475,10 +504,21 @@ export default function ReaderView({ source, sourceId, handoffSlug, glossSlug, l
         sections={data.sections ?? []}
         activeSectionId={activeSectionId}
         hasReferences={Boolean(data.bibliography?.length)}
+        collapsed={tocCollapsed}
+        onToggle={toggleToc}
       />
 
       <main
-        className={`mx-auto w-full max-w-[1400px] xl:items-stretch xl:px-4 ${
+        className={`mx-auto w-full max-w-[1720px] xl:items-stretch ${
+          // Left rail matching the fixed TOC (16px inset + 160px nav). The
+          // paper column has its own px-4, which supplies the visual gap.
+          // Collapsed, the nav shrinks to its toggle label.
+          tocVisible
+            ? tocCollapsed
+              ? "xl:pl-24 xl:pr-4"
+              : "xl:pl-44 xl:pr-4"
+            : "xl:px-4"
+        } ${
           pdfOpen
             ? data.figures.length > 0
               ? "xl:grid xl:grid-cols-[minmax(0,650px)_minmax(0,360px)_minmax(0,420px)] xl:justify-center xl:gap-6"

@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 While the project is in `0.x`, breaking user-facing changes may ship in a minor
 release.
 
+## [Unreleased]
+
+### Fixed
+
+- On desktop, the paper column now leaves a rail for the fixed table of
+  contents, so the two no longer overlap — most visibly with the PDF pane open,
+  but also at 1280–1400px widths without it. The rail narrows when the TOC is
+  collapsed, and the reader can now use up to 1720px, so the three-pane layout
+  keeps its intended column widths on large screens instead of squeezing them.
+
 ## [0.14.0] - 2026-12-12
 
 ### Changed

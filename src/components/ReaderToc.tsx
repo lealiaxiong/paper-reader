@@ -1,42 +1,31 @@
 "use client";
 
-import { useState } from "react";
 import type { Section } from "@/lib/types";
 
 type Props = {
   sections: Section[];
   activeSectionId: string | null;
   hasReferences: boolean;
+  /**
+   * Collapse state lives in the reader because the paper column reserves a
+   * matching left rail for this nav (see ReaderView's <main>).
+   */
+  collapsed: boolean;
+  onToggle: () => void;
 };
 
-/** Floating left-edge table of contents (xl+ only). */
+/**
+ * Floating left-edge table of contents (xl+ only). It is `fixed` so it stays
+ * put while the paper scrolls; the reader offsets the centered column by a
+ * rail of the same width so text never runs underneath it.
+ */
 export default function ReaderToc({
   sections,
   activeSectionId,
   hasReferences,
+  collapsed,
+  onToggle,
 }: Props) {
-  const [collapsed, setCollapsed] = useState(() => {
-    try {
-      return window.localStorage.getItem("paper-reader:toc-collapsed") === "1";
-    } catch {
-      return false;
-    }
-  });
-
-  const toggle = () => {
-    setCollapsed((value) => {
-      try {
-        window.localStorage.setItem(
-          "paper-reader:toc-collapsed",
-          value ? "0" : "1",
-        );
-      } catch {
-        // Non-fatal: preference simply won't persist.
-      }
-      return !value;
-    });
-  };
-
   if (sections.length < 2) return null;
 
   const scrollTo = (anchor: string) => {
@@ -52,7 +41,7 @@ export default function ReaderToc({
     >
       <button
         type="button"
-        onClick={toggle}
+        onClick={onToggle}
         aria-expanded={!collapsed}
         aria-controls="toc-list"
         className="mb-2 flex items-center gap-1.5 font-sans text-[11px] font-semibold uppercase tracking-wide text-subtle transition-colors hover:text-foreground"
