@@ -43,6 +43,15 @@ export interface Figure {
   bbox?: [number, number, number, number];
 }
 
+/**
+ * A figure -> text jump: the paragraph to land on, plus the figure the landing
+ * paragraph should treat as focused when it cites more than one.
+ */
+export interface FigureLanding {
+  paraId: string;
+  figureId: string;
+}
+
 export interface Paragraph {
   /** Stable internal id, e.g. "p12" */
   id: string;

@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 While the project is in `0.x`, breaking user-facing changes may ship in a minor
 release.
 
+## [0.15.0] - 2026-12-19
+
+### Added
+
+- Figures and tables in the desktop sidebar and mobile drawer now show where
+  the text cites them. A single mention gets a "Go to text" button; multiple
+  mentions expand into a reading-order list with the section name and a short
+  snippet around the mention. Jumping centers and focuses the paragraph,
+  closes the mobile sheet first, and keeps the jumped-from figure selected in
+  that paragraph's carousel when it cites more than one figure. Figures with
+  no mention say "Not cited in the text".
+- On desktop, scrolling the figure list by hand pauses its scroll-sync with
+  the paper and shows a "Follow text" button to resume; jumping from a
+  citation resumes following automatically.
+
 ## [0.14.1] - 2026-12-17
 
 ### Fixed

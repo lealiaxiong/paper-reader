@@ -203,7 +203,8 @@ export default function ReaderBody({ data, activeParaId, onActiveParaChange }: P
               id={`para-${p.id}`}
               data-para-id={p.id}
               data-active={isActive ? "true" : "false"}
-              className={`mb-5 scroll-mt-24 rounded-md border-l-[3px] py-1 pl-3 pr-3 text-[18px] leading-[1.7] text-foreground transition-colors [&_a]:text-accent [&_a]:underline [&_a]:decoration-accent/40 [&_a]:underline-offset-2 [&_a]:break-words [&_a:hover]:text-accent-strong [&_.footnote-ref]:align-super [&_.footnote-ref]:text-[0.72em] [&_.footnote-ref]:text-subtle [&_.katex-display]:overflow-x-auto [&_.katex-display]:overflow-y-hidden [&_.katex-display]:py-2 ${
+              tabIndex={-1}
+              className={`mb-5 scroll-mt-24 rounded-md border-l-[3px] py-1 pl-3 pr-3 text-[18px] leading-[1.7] text-foreground outline-none transition-colors [&_a]:text-accent [&_a]:underline [&_a]:decoration-accent/40 [&_a]:underline-offset-2 [&_a]:break-words [&_a:hover]:text-accent-strong [&_.footnote-ref]:align-super [&_.footnote-ref]:text-[0.72em] [&_.footnote-ref]:text-subtle [&_.katex-display]:overflow-x-auto [&_.katex-display]:overflow-y-hidden [&_.katex-display]:py-2 ${
                 isActive && isLinked
                   ? "border-accent bg-accent-soft"
                   : isLinked

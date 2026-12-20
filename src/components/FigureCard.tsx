@@ -1,10 +1,20 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import type { Figure } from "@/lib/types";
+import type { FigureCitation } from "@/lib/figure-citations";
 import FigureCrop from "./FigureCrop";
 import FigureLightbox from "./FigureLightbox";
 import FigureExplanation from "./FigureExplanation";
+
+function citationContext(sectionTitle: string | null): string {
+  const title = sectionTitle?.trim();
+  if (!title) return "Cited in the text";
+  if (title.startsWith("§")) return `Cited in ${title}`;
+  const numbered = /^(\d+(?:\.\d+)*)\s+(.+)$/.exec(title);
+  if (numbered) return `Cited in §${numbered[1]} ${numbered[2]}`;
+  return `Cited in “${title}”`;
+}
 
 type Props = {
   figure: Figure;
@@ -19,6 +29,12 @@ type Props = {
   compact?: boolean;
   /** Who wrote the figure explanations, for attribution. */
   explanationSource?: "muse-ember" | "byom";
+  /** Paragraphs citing this figure, in reading order. */
+  citations?: FigureCitation[];
+  /** Currently focused paragraph, to mark the matching citation row. */
+  activeParaId?: string | null;
+  /** Jump from a citation row to the citing paragraph. */
+  onJumpToParagraph?: (paraId: string) => void;
   /** Carousel position info — only set on the carousel's active card */
   carousel?: {
     index: number;
@@ -28,8 +44,10 @@ type Props = {
   };
 };
 
-export default function FigureCard({ figure, active, arxivId, explanationSource, carousel, compact }: Props) {
+export default function FigureCard({ figure, active, arxivId, explanationSource, citations, activeParaId, onJumpToParagraph, carousel, compact }: Props) {
   const [lightboxOpen, setLightboxOpen] = useState(false);
+  const [citationsOpen, setCitationsOpen] = useState(false);
+  const citationListId = useId();
   const panelUrls = figure.imageUrls ?? (figure.imageUrl ? [figure.imageUrl] : []);
   // Stacked multi-row figures (LaTeXML .ltx_flex_break) render as stacked
   // rows; everything else is one row. Invalid rows fall back to one row.
@@ -192,6 +210,99 @@ export default function FigureCard({ figure, active, arxivId, explanationSource,
             explanation={figure.explanation}
             className="mt-2.5"
           />
+        )}
+        {citations && onJumpToParagraph && (
+          citations.length === 0 ? (
+            <p className="mt-2 font-sans text-xs leading-tight text-subtle">
+              Not cited in the text
+            </p>
+          ) : (
+            <div className="mt-2.5 border-t border-border pt-2.5">
+              {citations.length === 1 ? (
+                <div className="flex items-center justify-between gap-2">
+                  <span className="min-w-0 truncate font-sans text-xs leading-tight text-subtle">
+                    {citationContext(citations[0].sectionTitle)}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => onJumpToParagraph(citations[0].paraId)}
+                    className={`inline-flex shrink-0 cursor-pointer items-center justify-center rounded-md border border-accent-border bg-accent-soft font-sans text-[11px] font-medium text-accent-strong transition-colors hover:bg-accent-soft-strong ${
+                      compact ? "min-h-9 px-3 py-1.5" : "px-2 py-1"
+                    }`}
+                  >
+                    Go to text
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setCitationsOpen((open) => !open)}
+                    aria-expanded={citationsOpen}
+                    aria-controls={citationListId}
+                    className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-md px-1 text-left font-sans text-xs font-medium text-accent transition-colors hover:bg-surface hover:text-accent-strong ${
+                      compact ? "min-h-9 py-1.5" : "py-0.5"
+                    }`}
+                  >
+                    <span>Cited in text ({citations.length})</span>
+                    <span aria-hidden="true" className="text-xs leading-none">
+                      {citationsOpen ? "▾" : "▸"}
+                    </span>
+                  </button>
+                  {citationsOpen && (
+                    <ol id={citationListId} className="mt-1.5 space-y-1.5">
+                      {citations.map((citation) => {
+                        const here = citation.paraId === activeParaId;
+                        return (
+                          <li key={citation.paraId}>
+                            <button
+                              type="button"
+                              onClick={() => onJumpToParagraph(citation.paraId)}
+                              aria-current={here ? "true" : undefined}
+                              className={`group block w-full cursor-pointer rounded-md border px-2 py-1.5 text-left transition-colors ${
+                                here
+                                  ? "border-accent-border bg-accent-soft"
+                                  : "border-border/80 bg-surface/60 hover:border-accent-border/70 hover:bg-surface active:bg-surface"
+                              }`}
+                            >
+                              <span className="flex items-center gap-2">
+                                <span
+                                  className={`min-w-0 truncate font-sans text-xs font-semibold leading-tight ${
+                                    here ? "text-accent-strong" : "text-muted"
+                                  }`}
+                                >
+                                  {citation.sectionTitle ?? "Cited in the text"}
+                                </span>
+                                {here ? (
+                                  <span className="ml-auto shrink-0 rounded-full bg-accent px-1.5 py-0.5 font-sans text-[10px] font-semibold uppercase tracking-wide text-button-foreground">
+                                    here
+                                  </span>
+                                ) : (
+                                  <span
+                                    aria-hidden="true"
+                                    className="ml-auto shrink-0 font-sans text-sm leading-none text-subtle transition-colors group-hover:text-accent"
+                                  >
+                                    ›
+                                  </span>
+                                )}
+                              </span>
+                              <span
+                                className={`mt-0.5 line-clamp-2 font-reading text-[13px] leading-[1.5] ${
+                                  here ? "text-foreground" : "text-muted"
+                                }`}
+                              >
+                                {citation.snippet}
+                              </span>
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ol>
+                  )}
+                </>
+              )}
+            </div>
+          )
         )}
       </figure>
       {lightboxOpen && (

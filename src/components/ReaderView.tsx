@@ -9,12 +9,13 @@ import {
   sourcePath,
   type SourceId,
 } from "@/lib/sources";
-import type { ReaderPayload } from "@/lib/types";
+import type { FigureLanding, ReaderPayload } from "@/lib/types";
 import {
   mergeGlosses,
   readGlossMirror,
   writeGlossMirror,
 } from "@/lib/gloss-merge";
+import { buildFigureCitations } from "@/lib/figure-citations";
 import FigureSidebar from "./FigureSidebar";
 import FigureSlot from "./FigureSlot";
 import PdfPane from "./PdfPane";
@@ -81,6 +82,9 @@ export default function ReaderView({ source, sourceId, handoffSlug, glossSlug, l
     skillVersion?: string;
   } | null>(null);
   const [activeParaId, setActiveParaId] = useState<string | null>(null);
+  // Last figure -> text jump; tells the sidebar/drawer which figure to focus
+  // when the landing paragraph cites more than one.
+  const [figureLanding, setFigureLanding] = useState<FigureLanding | null>(null);
   // TOC collapse lives here because the reading column reserves a left rail
   // for it at xl; the nav itself is fixed-positioned.
   const [tocCollapsed, setTocCollapsed] = useState(() => {
@@ -361,6 +365,26 @@ export default function ReaderView({ source, sourceId, handoffSlug, glossSlug, l
     return current;
   }, [activeParaId, data]);
 
+  const figureCitations = useMemo(
+    () => (data ? buildFigureCitations(data) : {}),
+    [data],
+  );
+
+  const jumpToFigureParagraph = useCallback((paraId: string, figureId: string) => {
+    setFigureLanding({ paraId, figureId });
+    setActiveParaId(paraId);
+    const el = document.getElementById(`para-${paraId}`);
+    if (!el) return;
+    // Center the paragraph so ReaderBody's center-based detection lands on
+    // it; scroll directly instead of scrollIntoView so scroll-margin does not
+    // pull the target off-center.
+    const rect = el.getBoundingClientRect();
+    const targetCenter = rect.top + rect.height / 2;
+    const top = window.scrollY + targetCenter - window.innerHeight / 2;
+    window.scrollTo({ top: Math.max(0, top), behavior: "auto" });
+    el.focus({ preventScroll: true });
+  }, []);
+
   if (!data) {
     const showExpired =
       Boolean(handoffSlug) && !loading && errorCode === "HANDOFF_EXPIRED";
@@ -538,6 +562,9 @@ export default function ReaderView({ source, sourceId, handoffSlug, glossSlug, l
             data={data}
             activeParaId={activeParaId}
             activeFigureIds={activeFigureIds}
+            citations={figureCitations}
+            landing={figureLanding}
+            onJumpToParagraph={jumpToFigureParagraph}
           />
         )}
         {pdfPaneEnabled && pdfOpen && (
@@ -557,6 +584,9 @@ export default function ReaderView({ source, sourceId, handoffSlug, glossSlug, l
           data={data}
           activeParaId={activeParaId}
           activeFigureIds={activeFigureIds}
+          citations={figureCitations}
+          landing={figureLanding}
+          onJumpToParagraph={jumpToFigureParagraph}
         />
       </main>
       <SiteFooter />

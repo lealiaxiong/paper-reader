@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { ReaderPayload, Figure } from "@/lib/types";
+import type { FigureLanding, ReaderPayload, Figure } from "@/lib/types";
+import type { CitationsByFigure } from "@/lib/figure-citations";
 import FigureCard from "./FigureCard";
 import { explanationNote } from "./FigureExplanation";
 import Pill from "./Pill";
@@ -10,6 +11,10 @@ type Props = {
   data: ReaderPayload;
   activeParaId: string | null;
   activeFigureIds: Set<string>;
+  citations: CitationsByFigure;
+  /** Figure to focus in the landing paragraph's carousel after a text jump. */
+  landing: FigureLanding | null;
+  onJumpToParagraph: (paraId: string, figureId: string) => void;
 };
 
 /**
@@ -25,19 +30,29 @@ type Props = {
  * The sheet scrolls to the current figure on open, on paragraph change, and
  * when the arrows move it — never in response to the user scrolling.
  */
-export default function FigureSlot({ data, activeParaId, activeFigureIds }: Props) {
+export default function FigureSlot({ data, activeParaId, activeFigureIds, citations, landing, onJumpToParagraph }: Props) {
   const [expanded, setExpanded] = useState(false);
   const [index, setIndex] = useState(0);
   const sheetRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const toggleRef = useRef<HTMLButtonElement>(null);
   const rafRef = useRef(0);
+  // Citation taps close the sheet first; the jump runs once the scroll lock
+  // effect has cleaned up (see the effect after it).
+  const pendingJumpRef = useRef<{ paraId: string; figureId: string } | null>(null);
 
   // Paragraph-scoped carousel (like the desktop sidebar): resets to the
-  // first referenced figure when the focused paragraph changes.
-  const [carousel, setCarousel] = useState<{ paraId: string | null; index: number }>({
+  // first referenced figure when the focused paragraph changes, unless a text
+  // jump names a preferred figure. The landing token lets render derivation
+  // win over a stale index without a reset effect.
+  const [carousel, setCarousel] = useState<{
+    paraId: string | null;
+    index: number;
+    landing: FigureLanding | null;
+  }>({
     paraId: activeParaId,
     index: 0,
+    landing: null,
   });
 
   // "Show all" override, scoped to this paragraph: changing focus reverts to
@@ -48,11 +63,29 @@ export default function FigureSlot({ data, activeParaId, activeFigureIds }: Prop
     .map((id) => data.figures.find((f) => f.id === id))
     .filter((f): f is Figure => !!f);
   const total = focused.length;
-  const carouselIndex = carousel.paraId === activeParaId ? carousel.index : 0;
+  const resolveCarouselIndex = (state: {
+    paraId: string | null;
+    index: number;
+    landing: FigureLanding | null;
+  }) => {
+    if (landing && landing.paraId === activeParaId) {
+      if (state.paraId === activeParaId && state.landing === landing) {
+        return state.index;
+      }
+      const preferred = [...activeFigureIds].indexOf(landing.figureId);
+      return preferred >= 0 ? preferred : 0;
+    }
+    return state.paraId === activeParaId ? state.index : 0;
+  };
+  const carouselIndex = resolveCarouselIndex(carousel);
   const clamped = total > 0 ? Math.min(carouselIndex, total - 1) : 0;
   const current = total > 0 ? focused[clamped] : null;
   const setCarouselIndex = (next: number) =>
-    setCarousel({ paraId: activeParaId, index: Math.max(0, Math.min(total - 1, next)) });
+    setCarousel({
+      paraId: activeParaId,
+      index: Math.max(0, Math.min(total - 1, next)),
+      landing,
+    });
 
   const showAll = !!current && showAllFor === activeParaId;
   const visible = showAll || !current ? data.figures : focused;
@@ -80,12 +113,14 @@ export default function FigureSlot({ data, activeParaId, activeFigureIds }: Prop
     if (filtered) {
       const clampedI = Math.max(0, Math.min(focused.length - 1, best));
       setCarousel((c) =>
-        c.paraId === activeParaId && c.index === clampedI
+        c.paraId === activeParaId &&
+        c.index === clampedI &&
+        c.landing === landing
           ? c
-          : { paraId: activeParaId, index: clampedI },
+          : { paraId: activeParaId, index: clampedI, landing },
       );
     }
-  }, [filtered, focused.length, activeParaId]);
+  }, [filtered, focused.length, activeParaId, landing]);
 
   // Scroll the sheet so a figure's card sits at the top. Stable identity: it
   // only touches the DOM, so it never re-triggers the sync effect.
@@ -182,6 +217,17 @@ export default function FigureSlot({ data, activeParaId, activeFigureIds }: Prop
       document.removeEventListener("touchmove", onTouchMove);
     };
   }, [expanded]);
+
+  // Citation jumps wait for the sheet to close so the scroll lock above has
+  // released before we center the paragraph. Cleanups run before setups, so
+  // by the time this effect fires the page can scroll again.
+  useEffect(() => {
+    if (expanded) return;
+    const pending = pendingJumpRef.current;
+    if (!pending) return;
+    pendingJumpRef.current = null;
+    onJumpToParagraph(pending.paraId, pending.figureId);
+  }, [expanded, onJumpToParagraph]);
 
   if (data.figures.length === 0) return null;
 
@@ -291,6 +337,16 @@ export default function FigureSlot({ data, activeParaId, activeFigureIds }: Prop
                   arxivId={data.sourceId}
                   explanationSource={data.explanationSource}
                   active={activeFigureIds.has(f.id)}
+                  citations={citations[f.id] ?? []}
+                  activeParaId={activeParaId}
+                  onJumpToParagraph={(paraId) => {
+                    if (!expanded) {
+                      onJumpToParagraph(paraId, f.id);
+                      return;
+                    }
+                    pendingJumpRef.current = { paraId, figureId: f.id };
+                    setExpanded(false);
+                  }}
                   compact
                 />
               </div>
